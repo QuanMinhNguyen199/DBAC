@@ -13,18 +13,26 @@ npm run build     # xuất ra dist/
 npm run preview   # xem bản build
 ```
 
+## Mô hình tenant (theo `doc/thiet-ke-ha-tang-multi-tenant-cho-aoc.md`)
+
+- Mỗi bản triển khai aoc-ui phục vụ **một tenant** (cấu hình `AOC_TENANT`); không có bộ lọc tenant. Hồ sơ tenant nằm ở một chỗ: `src/tenant.js` (tenant, namespace `aoc-<tenant>`, nhánh Agent `dev_<tenant>`, Temporal, Matrix `server_name`, domain). Prototype dùng tenant `ai` (tài liệu đề xuất thí điểm tenant này); dữ liệu mẫu đổi đuôi tài khoản về `.ai`.
+- Thanh trên hiện tenant cạnh logo; Cài đặt có khối Tenant; Trạng thái hệ thống có thêm Synapse, Temporal, Keycloak của tenant; Thông tin kỹ thuật của bot có namespace.
+- Lưu Agent qua **merge request** vào nhánh `dev_<tenant>` (Agent là thư mục `agents/<mã>/` trong kho `geoagent`); build chạy sau khi MR được merge, Upgrade vẫn là bước riêng.
+- Đã bỏ cơ chế “Báo DevOps” (panel chuẩn bị nội dung gửi DevOps).
+- Mục còn chờ chốt theo tài liệu: tên nhánh (câu 1), Temporal (câu 4), `server_name` Matrix, danh sách tenant và domain (câu 7), HKD thuộc tenant nào.
+
 ## Điều hướng
 
 Thanh trên: **Giám sát · Agent · Trợ lý · Cấu hình & Upgrade**, và mục **Thêm** chứa Playground, MCP, Khóa riêng, HKD (người dùng chọn ngày 04/12/2026). Bốn tab giám sát (Tổng quan, Agent, Bộ nhớ dài hạn, Hoạt động) là tab trong trang Giám sát.
 
 | Màn | Route | Nội dung |
 |---|---|---|
-| D01–D04 Giám sát | `#/overview`, `#/agents` (tab Danh sách trợ lý: dòng chính là mã instance pod của bot, vd. `openclaw-agent-vnoo-han-0`; dòng phụ là tài khoản liên kết; API trả trường `assistant` thì dùng tên đó), `#/memory`, `#/activity` | Không có tiêu đề lớn (trùng mục điều hướng); thời điểm dữ liệu và nút làm mới nằm cùng hàng tab; thao tác mới trong Hoạt động được tô sáng ngắn khi bấm “Có N thao tác mới” |
+| D01–D04 Giám sát | `#/overview`, `#/agents` (tab Danh sách trợ lý: tên trợ lý và tài khoản liên kết), `#/memory`, `#/activity` | Không có tiêu đề lớn (trùng mục điều hướng); thời điểm dữ liệu và nút làm mới nằm cùng hàng tab; thao tác mới trong Hoạt động được tô sáng ngắn khi bấm “Có N thao tác mới” |
 | A01 Danh sách Agent | `#/agent` | Chip trạng thái, bảng Agent, phân bố trợ lý theo phiên bản |
 | A02 Tạo Agent | `#/agent/new` | Trống hoặc nhân bản; kiểm mã `a-z0-9-`, trùng mã; lỗi đầu tiên nhận focus |
 | A03 Chi tiết Agent | `#/agent/<mã>` | Thông báo base image, chip phiên bản, tab Tổng quan / Cấu hình / Build / Trợ lý |
-| A04 Sửa Agent | `#/agent/<mã>/edit` | Persona (có xem trước), MCP & model, `openclaw.json` đồng bộ hai chiều, skills, danh sách thay đổi; Kiểm tra → Xem lại → Gửi build; mô phỏng xung đột 409; hỏi trước khi rời trang khi còn thay đổi |
-| A05 Build | `#/agent/<mã>/builds` | Tiến trình queued → running → built → ready (mô phỏng từng bước hoặc lỗi), lịch sử |
+| A04 Sửa Agent | `#/agent/<mã>/edit` | Persona (có xem trước), MCP & model, `openclaw.json` đồng bộ hai chiều, skills, danh sách thay đổi; Kiểm tra → Xem lại → Gửi merge request vào nhánh `dev_<tenant>`; mô phỏng xung đột 409; hỏi trước khi rời trang khi còn thay đổi |
+| A05 Build | `#/agent/<mã>/builds` | MR chờ duyệt → đã merge, chờ build → đang build → chờ image → sẵn sàng (mô phỏng: duyệt/đóng MR, từng bước pipeline, lỗi), lịch sử |
 | T01 Trợ lý | `#/assistants`, `#/assistant/<key>` | Danh sách chọn nhiều để Upgrade; chi tiết với tab Tổng quan / Trí nhớ / Khóa riêng / Hoạt động |
 | R01 Trí nhớ | `#/assistant/<key>/memory` | Xem, sửa, lịch sử, xóa có xác nhận, khôi phục; xung đột 409 giữ nội dung đang sửa; file quá 1 MB không mở |
 | T02 Onboard | `#/onboard` | Tìm cán bộ, kiểm đã có/đang chờ, chọn Agent/phiên bản, xem lại, gửi |
@@ -34,7 +42,7 @@ Thanh trên: **Giám sát · Agent · Trợ lý · Cấu hình & Upgrade**, và 
 | K01 Khóa riêng | `#/keys` | Ma trận có/thiếu/không kiểm được, không hiện giá trị; xuất CSV cho quản trị viên |
 | H01 HKD | `#/hkd`, `#/hkd?mode=slots` | Pod và sổ chỗ; Upgrade pod có xác nhận số hộ online; gỡ hộ chỉ cho quản trị viên |
 
-Panel chi tiết dùng `&panel=<loại>:<id>`. Đổi trang và mở panel thêm mục lịch sử; bộ lọc thay mục hiện tại. Nút “Cài đặt” mở panel chế độ demo (trạng thái dữ liệu, vai trò) và trạng thái nguồn.
+Panel chi tiết dùng `&panel=<loại>:<id>`. Đổi trang và mở panel thêm mục lịch sử; bộ lọc thay mục hiện tại. Mục “Cài đặt” trong menu ảnh đại diện (góc trên phải) mở panel chế độ demo (trạng thái dữ liệu, vai trò) và trạng thái nguồn.
 
 ## Cấu trúc `src/`
 
@@ -69,6 +77,7 @@ Panel chi tiết dùng `&panel=<loại>:<id>`. Đổi trang và mở panel thêm
 - Thẻ và dòng bấm được cả vùng: đích chính mang class `card-link`, `::after` phủ cả thẻ/dòng (guide card, stretched link); nút khác trong thẻ vẫn bấm riêng.
 - Thanh tiến độ (`Meter`, Mantine Progress): số liệu đặt ngoài thanh; phần đầy dùng slate (hoặc màu cảnh báo/lỗi), rãnh nhạt cùng sắc.
 - Chuyển động: một chế độ thống nhất theo `CLAUDE.md` (không nhánh reduced motion), chỉ animate transform/opacity. Chỉ báo đang chọn trượt ngang 260ms ở ba chỗ: nhóm bộ lọc (Mantine SegmentedControl, `Segments`), gạch chân tab (`SlideLine`: translate + scaleX, chạy hoàn toàn trên compositor) và nền viên của điều hướng trên cùng (Mantine FloatingIndicator). Chỉ báo đổi ngay khi bấm; phần nội dung vẽ lại trong `startTransition` để không chặn khung hình. Nội dung trang, tab và panel mới hiện lên 180ms (opacity + dịch 4px), không trượt ngang. Hàng cuộn ngang tự cuộn để mục đang chọn luôn trong vùng nhìn. `scrollbar-gutter: stable` giữ thanh trên không xê dịch. Panel là Drawer trượt từ phải.
+- Tên trợ lý thống nhất trên mọi màn theo cấu trúc `openclaw-<username>` (username là tài khoản cán bộ viết theo quy tắc tên Kubernetes, vd. `ndlong.ai` → `openclaw-ndlong-ai`; pod HKD dùng chung: `openclaw-hkd-pod-01`), không hiện tên người; dòng phụ là tài khoản. Tên pod đầy đủ (`openclaw-agent-ndlong-ai-0`) chỉ ở Thông tin kỹ thuật. API trả trường `assistant` thì dùng tên đó. Riêng màn Onboard vẫn hiện tên cán bộ vì đó là bước chọn người được cấp trợ lý.
 - Tiêu đề trang: trang danh sách trùng tên mục điều hướng (Giám sát, Agent, Trợ lý, Cấu hình & Upgrade, Playground, MCP, Khóa riêng, HKD) không lặp tiêu đề lớn, chỉ giữ h1 cho trình đọc màn hình; nút hành động chính nằm cùng hàng bộ lọc. Trang chi tiết và trang tạo/sửa giữ tiêu đề 28–32px.
 - Bo góc: thẻ và panel 24px, dòng bên trong 14px, nút/ô nhập/chip dạng viên.
 - Breakpoint: `md` 768, `lg` 1200. Bảng dưới 640px (container query) chuyển thành dòng hai tầng.

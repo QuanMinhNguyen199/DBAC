@@ -2,6 +2,7 @@
  * Dữ liệu minh họa cho các workspace ngoài Giám sát (DASHBOARD-DESIGN 2.0, §7–§10).
  * Tên MCP, model, nội dung persona, hộ kinh doanh và mọi thời điểm đều là mô phỏng để dựng luồng.
  */
+import { tenantAccount } from './tenant.js'
 
 /** MCP catalog (AGENT phần 5: hiện có sáu mục; sản phẩm đọc từ API, không viết cứng). env = biến khóa cần có. */
 export const MCP_CATALOG = [
@@ -124,7 +125,7 @@ export const BATCH_E7 = {
 /** Danh mục cán bộ cho Thêm trợ lý (T02). Nguồn định danh chưa xác nhận; prototype giả định tra theo API hiện hành. */
 export const STAFF_DIRECTORY = [
   ['Lê Thu Hà', 'lthha.han'], ['Nguyễn Văn Khải', 'nvkhai.a4'], ['Trần Thị Mỹ', 'ttmy.han'], ['Phạm Đức Thắng', 'pdthang.a4'], ['Ngô Đức Long', 'ndlong.a4'],
-].map(([name, account]) => ({ name, account }))
+].map(([name, account]) => ({ name, account: tenantAccount(account) }))
 
 /* ---------- Tình trạng khóa (K01) và trí nhớ (R01): sinh xác định theo trợ lý ---------- */
 
@@ -141,14 +142,14 @@ const MB = 1024 * 1024
 /** Bộ file trí nhớ ban đầu của một trợ lý: chỉ MEMORY.md và memory/** (AGENT phần 10). */
 export function initialMemory(bot) {
   const files = {
-    'MEMORY.md': `# Ghi nhớ về ${bot.name}\n\n- Thường soạn công văn gửi Sở, ký tên “${bot.name}”.\n- Ưu tiên trả lời ngắn, có căn cứ.\n- Không gửi văn bản khi chưa được xác nhận.\n`,
+    'MEMORY.md': `# Ghi nhớ về cán bộ ${bot.account}\n\n- Thường soạn công văn gửi Sở, ký tên theo hồ sơ cán bộ.\n- Ưu tiên trả lời ngắn, có căn cứ.\n- Không gửi văn bản khi chưa được xác nhận.\n`,
     'memory/2026-11-28.md': '# 28/11\n\n- Hỏi về mẫu tờ trình xin kinh phí.\n- Đã gửi mẫu số 02.\n',
     'memory/2026-12-01.md': '# 01/12\n\n- Cần tra cứu nghị định về phân cấp ngân sách.\n',
   }
   const out = {}
   for (const [path, content] of Object.entries(files)) out[path] = { content, hash: hashOf(content), at: path === 'MEMORY.md' ? '01/12 17:05' : '01/12 09:20', size: content.length }
   if (bot.key === 'b5') out['memory/lich-su-ho-tro.md'] = { content: '', hash: 'f00dbabe', at: '30/11 10:00', size: Math.round(1.3 * MB), tooLarge: true }
-  out['MEMORY.md'].snapshots = [{ at: '29/11 14:10', content: `# Ghi nhớ về ${bot.name}\n\n- Thường soạn công văn gửi Sở.\n` }]
+  out['MEMORY.md'].snapshots = [{ at: '29/11 14:10', content: `# Ghi nhớ về cán bộ ${bot.account}\n\n- Thường soạn công văn gửi Sở.\n` }]
   return out
 }
 export const MEMORY_LIMIT = MB

@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useApp, agentOf, eventsFor, latestReady, readyVersions, runningEventFor, versionIn } from '../store.jsx'
 import { MEMORY_LIMIT, STAFF_DIRECTORY, keyStatus, mcpInfo } from '../fixtures.js'
-import { BOT_STATUS, accountSlug, cx, podName, eventTime, formatGib, includesText, usedGib } from '../lib.js'
+import { BOT_STATUS, accountSlug, cx, podName, eventTime, formatGib, includesText, usedGib, assistantName } from '../lib.js'
 import { Checkbox } from '@mantine/core'
 import { PageTitle, SrTitle } from '../components/Shell.jsx'
+import { TENANT } from '../tenant.js'
 import { DataTable, IdentityCell, MobileRow } from '../components/DataTable.jsx'
 import { BotStatus, Breadcrumb, Button, Card, CardHeader, CopyButton, DemoBox, EmptyNote, Field, Icon, IconButton, InlineError, KeyValues, MemoryLevel, MemoryMeter, Mono, RESULT_ICON, ResultStatus, SearchInput, Segments, Select, StatusText, Tabs, TextArea } from '../components/ui.jsx'
 import { AgentVersion, ChipRow, ListToolbar, NoBots, NoMatch, SORTS, useFilteredBots } from './Agents.jsx'
@@ -70,17 +71,17 @@ export function AssistantList() {
           empty={bots.length ? <NoMatch /> : <NoBots />}
           select={can.act && {
             header: <Checkbox aria-label="Chọn mọi trợ lý trên trang này" checked={allOnPage} onChange={e => { const on = e.currentTarget.checked; setSelection(sel => on ? [...new Set([...sel, ...pageRows.map(b => b.key)])] : sel.filter(k => !pageRows.some(b => b.key === k))) }} />,
-            label: b => `Chọn ${b.name}`, isSelected: b => selection.includes(b.key), toggle: (b, on) => toggle(b.key, on),
+            label: b => `Chọn ${assistantName(b)}`, isSelected: b => selection.includes(b.key), toggle: (b, on) => toggle(b.key, on),
           }}
           columns={[
-            { key: 'who', header: 'Trợ lý', className: 'w-[28%] max-w-0', cell: b => <IdentityCell title={b.name} sub={b.account} onOpen={() => changeTab('assistant', { id: b.key })} /> },
+            { key: 'who', header: 'Trợ lý', className: 'w-[28%] max-w-0', cell: b => <IdentityCell mono title={assistantName(b)} sub={b.account} onOpen={() => changeTab('assistant', { id: b.key })} /> },
             { key: 'agent', header: 'Agent · phiên bản', cell: b => <AgentVersion bot={b} /> },
             { key: 'status', header: 'Trạng thái', cell: b => <BotStatus status={b.status} /> },
             { key: 'memory', header: 'Bộ nhớ', num: true, cell: b => <MemoryMeter memory={b.memory} /> },
             { key: 'run', header: 'Thao tác đang chạy', cell: b => { const r = runningEventFor(events, b.key); return r ? <StatusText tone="run" icon="clock">{r.action} từ {eventTime(r)}</StatusText> : <span className="text-muted">—</span> } },
             { key: 'open', header: <span className="sr-only">Mở</span>, num: true, cell: () => <Icon name="chevron" className="ml-auto text-muted" /> },
           ]}
-          mobile={b => <MobileRow onOpen={() => changeTab('assistant', { id: b.key })} title={b.name} aside={<BotStatus status={b.status} />} meta={`${b.account} · ${b.agent} ${b.version}`} />}
+          mobile={b => <MobileRow onOpen={() => changeTab('assistant', { id: b.key })} title={assistantName(b)} aside={<BotStatus status={b.status} />} meta={`${b.account} · ${b.agent} ${b.version}`} />}
         />
       </Card>
     </>
@@ -99,8 +100,7 @@ export function AssistantDetail() {
   const running = runningEventFor(events, bot.key)
   return (
     <>
-      <Breadcrumb items={[{ label: 'Trợ lý', onClick: () => changeTab('assistants') }, { label: bot.name }]} />
-      <PageTitle title={bot.name} eyebrow={<p className="m-0 mb-1 text-[14px] text-muted">{bot.account}</p>}
+      <PageTitle title={assistantName(bot)} code={bot.account} back={{ label: 'Về danh sách trợ lý', onClick: () => changeTab('assistants') }}
         meta={<><BotStatus status={bot.status} /><span aria-hidden="true">·</span><span>Agent <Mono>{bot.agent}</Mono> · {bot.version}</span></>}>
         {running && <Button onClick={() => openPanel('event', running.id)}><Icon name="clock" />Xem {running.action} đang chạy</Button>}
         {!running && can.act && bot.status === 'inactive' && <Button variant="primary" onClick={() => openPanel('confirm', bot.key)}><Icon name="wrench" />Repair</Button>}
@@ -152,8 +152,8 @@ function AssistantOverview({ bot }) {
         <details className="motion-details group px-6 py-4">
           <summary className="flex cursor-pointer list-none items-center gap-2 text-[15px] font-medium"><Icon name="chevron" className="size-4 transition-transform duration-150 group-open:rotate-90" />Thông tin kỹ thuật</summary>
           <div className="mt-3 flex flex-wrap items-start justify-between gap-3">
-            <KeyValues labelWidth="72px" rows={[['Pod', <Mono>{podName(bot)}</Mono>], ['PVC', <Mono>data-openclaw-agent-{slug}-0</Mono>], ['Image', <Mono>{v?.image ?? '—'}</Mono>]]} />
-            <CopyButton label="Sao chép cho DevOps" text={`Pod: ${podName(bot)}\nPVC: data-openclaw-agent-${slug}-0\nImage: ${v?.image ?? '—'}`} />
+            <KeyValues labelWidth="72px" rows={[['Namespace', <Mono>{TENANT.namespace}</Mono>], ['Pod', <Mono>{podName(bot)}</Mono>], ['PVC', <Mono>data-openclaw-agent-{slug}-0</Mono>], ['Image', <Mono>{v?.image ?? '—'}</Mono>]]} />
+            <CopyButton label="Sao chép thông tin kỹ thuật" text={`Namespace: ${TENANT.namespace}\nPod: ${podName(bot)}\nPVC: data-openclaw-agent-${slug}-0\nImage: ${v?.image ?? '—'}`} />
           </div>
         </details>
       </Card>
@@ -166,7 +166,7 @@ function BotActivity({ bot }) {
   const list = eventsFor(events, bot.key)
   return (
     <Card clickable>
-      <CardHeader title="Thao tác trên trợ lý này"><IconButton icon="arrow" label="Mở nhật ký Hoạt động" cardLink onClick={() => changeTab('activity', { q: bot.name })} /></CardHeader>
+      <CardHeader title="Thao tác trên trợ lý này"><IconButton icon="arrow" label="Mở nhật ký Hoạt động" cardLink onClick={() => changeTab('activity', { q: assistantName(bot) })} /></CardHeader>
       {!list.length ? <EmptyNote>Chưa có thao tác trong 24 giờ qua.</EmptyNote> : (
         <ul className="m-0 list-none px-3 pb-3">
           {list.map(e => (
@@ -259,7 +259,7 @@ function MemoryWorkspace({ bot }) {
             {paths.map(p => (
               <li key={p}>
                 <button type="button" aria-current={selected === p ? 'true' : undefined} onClick={() => { setSelected(p); setMode('view'); setConfirmDelete(false) }}
-                  className={cx('flex w-full items-center gap-2 rounded-inner px-3 py-2 text-left transition-colors duration-150', selected === p ? 'bg-hover' : 'hover:bg-hover', files[p].deleted && 'text-muted line-through')}>
+                  className={cx('flex w-full items-center gap-2 rounded-inner px-3 py-2 text-left transition-colors duration-150', selected === p ? 'bg-active text-accent' : 'hover:bg-hover', files[p].deleted && 'text-muted line-through')}>
                   <Icon name="file" className="text-muted" /><span className="min-w-0 flex-1 truncate font-mono text-[14px]">{p}</span>
                   {dirtyPaths.includes(p) && <span aria-label="có thay đổi chưa lưu" className="size-2 rounded-full bg-action" />}
                 </button>
@@ -287,7 +287,7 @@ function MemoryWorkspace({ bot }) {
               <>
                 {confirmDelete && (
                   <div className="grid gap-2 rounded-inner border border-neg-line bg-neg-bg p-4 text-neg" role="alertdialog" aria-label="Xác nhận xóa file">
-                    <p className="m-0 font-medium">Xóa {selected} khỏi trí nhớ của {bot.name}?</p>
+                    <p className="m-0 font-medium">Xóa {selected} khỏi trí nhớ của {assistantName(bot)}?</p>
                     <p className="m-0 text-[14px]">Bản trước khi xóa được giữ để khôi phục.</p>
                     <div className="flex gap-2"><Button size="sm" variant="danger" onClick={() => { deleteMemoryFile(bot.key, selected); setConfirmDelete(false); announce(`Đã xóa ${selected} (mô phỏng).`) }}>Xóa file</Button><Button size="sm" variant="ghost" onClick={() => setConfirmDelete(false)}>Hủy</Button></div>
                   </div>
@@ -370,8 +370,7 @@ export function Onboard() {
 
   return (
     <>
-      <Breadcrumb items={[{ label: 'Trợ lý', onClick: () => changeTab('assistants') }, { label: 'Thêm trợ lý' }]} />
-      <PageTitle title="Thêm trợ lý" />
+      <PageTitle title="Thêm trợ lý" back={{ label: 'Về danh sách trợ lý', onClick: () => changeTab('assistants') }} />
       {sent ? (
         <Card className="grid gap-4 p-6" role="status" aria-live="polite">
           <h2 className="m-0 text-[18px] font-medium">Onboard {sent.target}</h2>
@@ -387,7 +386,7 @@ export function Onboard() {
           <div className="grid gap-6">
             <Card className="grid gap-3 p-6">
               <h2 className="m-0 text-[18px] font-medium">1. Cán bộ</h2>
-              <SearchInput label="Tìm cán bộ" placeholder="Tên hoặc tài khoản" value={query} onChange={e => setQuery(e.target.value)} />
+              <SearchInput label="Tìm cán bộ" placeholder="Tên trợ lý hoặc tài khoản" value={query} onChange={e => setQuery(e.target.value)} />
               <ul className="m-0 grid list-none gap-1 p-0" aria-label="Kết quả tìm cán bộ">
                 {matches.map(p => (
                   <li key={p.account}>
@@ -427,7 +426,7 @@ export function Onboard() {
               ['Cán bộ', person ? `${person.name} (${person.account})` : <span className="text-muted">Chưa chọn</span>],
               ['Agent', agent ? agent.name : <span className="text-muted">Chưa chọn</span>],
               ['Phiên bản', version || <span className="text-muted">—</span>],
-              ['Môi trường', <Mono>geo-dev</Mono>],
+              ['Tenant', <span><Mono>{TENANT.id}</Mono> · namespace <Mono>{TENANT.namespace}</Mono></span>],
             ]} />
             <Button variant="primary" disabled={!ready} onClick={() => setSentId(onboard({ person, agent: agentCode, version }, account))}>Gửi Onboard</Button>
             {!ready && <p className="m-0 text-[14px] text-muted">{!person ? 'Chọn cán bộ.' : existing ? 'Cán bộ đã có trợ lý.' : pendingFor ? 'Đang có Onboard cho cán bộ này.' : !agent ? 'Chọn Agent.' : !harborOk ? 'Chờ Harbor.' : 'Chọn phiên bản.'}</p>}

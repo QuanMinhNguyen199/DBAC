@@ -3,10 +3,11 @@ import { Drawer } from '@mantine/core'
 import { useMediaQuery } from '@mantine/hooks'
 import { ONBOARD_STEPS } from '../data.js'
 import { useApp, runningEventFor, eventsFor } from '../store.jsx'
-import { BOT_STATUS, MEMORY_LEVELS, ROLES, accountSlug, cx, podName, eventTime, formatGib, memoryLevelOf, usedGib } from '../lib.js'
+import { BOT_STATUS, MEMORY_LEVELS, ROLES, accountSlug, cx, podName, eventTime, formatGib, memoryLevelOf, usedGib, assistantName } from '../lib.js'
 import { eventNote } from '../screens/Activity.jsx'
 import { DemoControls, systemComponents } from './Shell.jsx'
 import { McpDetail } from '../screens/Mcp.jsx'
+import { TENANT } from '../tenant.js'
 import { HouseholdDetail } from '../screens/Hkd.jsx'
 import { BotStatus, Button, CopyButton, Icon, IconButton, MemoryLevel, MemoryMeter, Mono, ResultStatus, StatusText } from './ui.jsx'
 
@@ -86,7 +87,7 @@ function BotView({ id }) {
 
   return (
     <>
-      <Head eyebrow="Trợ lý" title={bot.name} sub={bot.account}>
+      <Head eyebrow="Trợ lý" title={assistantName(bot)} sub={bot.account}>
         <Button size="sm" className="mt-3" onClick={() => goFromPanel('assistant', { id: bot.key })}>Mở trang chi tiết<Icon name="arrow" /></Button>
       </Head>
       <Section title="Trạng thái">
@@ -109,10 +110,7 @@ function BotView({ id }) {
             </div>
           ) : (
             <div className="flex flex-col gap-3">
-              <div className="flex flex-wrap gap-2">
-                {can.act && <Button variant="primary" onClick={() => openPanel('confirm', bot.key)}><Icon name="wrench" />Repair</Button>}
-                <Button onClick={() => openPanel('report', bot.key)}>Chuẩn bị báo DevOps</Button>
-              </div>
+              {can.act && <Button variant="primary" className="self-start" onClick={() => openPanel('confirm', bot.key)}><Icon name="wrench" />Repair</Button>}
               {!can.act && <ViewOnly />}
             </div>
           )}
@@ -137,7 +135,7 @@ function BotView({ id }) {
 
       <Section title="Thao tác gần đây"><EventList list={eventsFor(events, bot.key)} /></Section>
 
-      <Technical rows={[['Pod', podName(bot)], ['PVC', `data-openclaw-agent-${slug}-0`], ['Image', `openclaw:${bot.version}`], ['Nguồn', 'Tên kỹ thuật mô phỏng']]} />
+      <Technical rows={[['Namespace', TENANT.namespace], ['Pod', podName(bot)], ['PVC', `data-openclaw-agent-${slug}-0`], ['Image', `openclaw:${bot.version}`], ['Nguồn', 'Tên kỹ thuật mô phỏng']]} />
     </>
   )
 }
@@ -152,10 +150,10 @@ function ConfirmRepair({ id }) {
   const cancel = (drawer?.length ?? 0) > 1 ? panelBack : closePanel
   return (
     <>
-      <Head eyebrow="Xác nhận thao tác" title={`Repair trợ lý ${bot.name}?`} />
+      <Head eyebrow="Xác nhận thao tác" title={`Repair trợ lý ${assistantName(bot)}?`} />
       <Section title="Phạm vi">
         <dl className="m-0 grid grid-cols-[112px_1fr] gap-x-3 gap-y-1.5 text-[15px]">
-          <dt className="text-muted">Trợ lý</dt><dd className="m-0">{bot.name} ({bot.account})</dd>
+          <dt className="text-muted">Trợ lý</dt><dd className="m-0">{assistantName(bot)} ({bot.account})</dd>
           <dt className="text-muted">Agent</dt><dd className="m-0"><Mono className="text-[14px]">{bot.agent}</Mono></dd>
           <dt className="text-muted">Phiên bản</dt><dd className="m-0"><Mono className="text-[14px]">{bot.version}</Mono> · giữ nguyên</dd>
         </dl>
@@ -235,7 +233,7 @@ function EventView({ id }) {
         </dl>
         {(related.length > 0 || prev || next || batches[e.id]) && (
           <div className="mt-3 flex flex-wrap gap-2">
-            {related.map(b => <Button key={b.key} size="sm" onClick={() => openPanel('bot', b.key)}>Mở trợ lý {b.name}</Button>)}
+            {related.map(b => <Button key={b.key} size="sm" onClick={() => openPanel('bot', b.key)}>Mở trợ lý {assistantName(b)}</Button>)}
             {prev && <Button size="sm" onClick={() => openPanel('event', prev.id)}>Xem lần lỗi {eventTime(prev)}</Button>}
             {next && <Button size="sm" onClick={() => openPanel('event', next.id)}>Xem lần chạy lại {eventTime(next)}</Button>}
             {batches[e.id] && <Button size="sm" variant="dark" onClick={() => goFromPanel('upgrade', { mode: e.id })}>Kết quả từng trợ lý<Icon name="arrow" /></Button>}
@@ -265,35 +263,6 @@ function EventView({ id }) {
   )
 }
 
-/* ---------- Báo DevOps: chỉ chuẩn bị và sao chép ---------- */
-
-function ReportView({ id }) {
-  const { bots, events, snapshot } = useApp()
-  const bot = bots.find(b => b.key === id)
-  if (!bot) return <Head title="Không tìm thấy trợ lý" />
-  const last = eventsFor(events, bot.key)[0]
-  const text = [
-    `AOC · Trợ lý ${BOT_STATUS[bot.status].toLowerCase()}`,
-    `Trợ lý: ${bot.name} (${bot.account})`,
-    `Agent: ${bot.agent} · phiên bản ${bot.version}`,
-    `Đo lúc: ${bot.measuredAt}, snapshot ${snapshot}`,
-    last ? `Thao tác gần nhất: ${last.action} ${eventTime(last)}, ${last.status}` : 'Thao tác gần nhất: chưa có',
-    'Nguồn: dữ liệu minh họa',
-  ].join('\n')
-  return (
-    <>
-      <Head eyebrow="Báo DevOps" title={`Thông tin sự cố · ${bot.name}`} />
-      <Section title="Nội dung để gửi">
-        <div className="relative">
-          <pre className="m-0 overflow-x-auto rounded-inner border border-line bg-ground py-3 pr-14 pl-4 font-mono text-[14px] leading-6 whitespace-pre-wrap [overflow-wrap:anywhere]">{text}</pre>
-          <CopyButton text={text} label="Sao chép nội dung" className="!absolute top-2 right-2" />
-        </div>
-        <p className="m-0 mt-3 text-[14px] text-muted">Chỉ chuẩn bị nội dung, chưa gửi trực tiếp.</p>
-      </Section>
-    </>
-  )
-}
-
 function SystemView() {
   const { sources, snapshot } = useApp()
   return (
@@ -319,6 +288,16 @@ function SettingsView() {
   return (
     <>
       <Head title="Cài đặt" sub={`Dữ liệu minh họa · kiểm tra lúc ${snapshot}`} />
+      <Section title="Tenant">
+        <dl className="m-0 grid grid-cols-[132px_minmax(0,1fr)] gap-x-3 gap-y-1.5 text-[15px]">
+          <dt className="text-muted">Tenant</dt><dd className="m-0"><Mono>{TENANT.id}</Mono></dd>
+          <dt className="text-muted">Namespace</dt><dd className="m-0"><Mono>{TENANT.namespace}</Mono></dd>
+          <dt className="text-muted">Nhánh Agent</dt><dd className="m-0"><Mono>{TENANT.agentBranch}</Mono> · kho {TENANT.agentRepo}</dd>
+          <dt className="text-muted">Temporal</dt><dd className="m-0">namespace <Mono>{TENANT.temporalNamespace}</Mono> <span className="text-muted">(đề xuất)</span></dd>
+          <dt className="text-muted">Matrix</dt><dd className="m-0">{TENANT.matrixServerName ? <Mono>{TENANT.matrixServerName}</Mono> : <span className="text-muted">server_name chưa chốt</span>}</dd>
+          <dt className="text-muted">Domain</dt><dd className="m-0">{TENANT.domain ?? <span className="text-muted">chưa chốt</span>}</dd>
+        </dl>
+      </Section>
       <Section title="Chế độ demo"><DemoControls /></Section>
       <Section title="Trạng thái hệ thống">
         <ul className="m-0 list-none p-0">
@@ -336,8 +315,8 @@ function SettingsView() {
 
 const McpView = ({ id }) => <McpDetail id={id} Section={Section} Head={Head} />
 const HouseholdView = ({ id }) => <HouseholdDetail id={id} Section={Section} Head={Head} />
-const VIEWS = { bot: BotView, confirm: ConfirmRepair, event: EventView, report: ReportView, system: SystemView, settings: SettingsView, mcp: McpView, household: HouseholdView }
-const BACK_LABEL = { bot: 'Quay lại trợ lý', event: 'Quay lại thao tác', confirm: 'Quay lại', report: 'Quay lại', system: 'Quay lại', settings: 'Quay lại', mcp: 'Quay lại MCP', household: 'Quay lại hộ' }
+const VIEWS = { bot: BotView, confirm: ConfirmRepair, event: EventView, system: SystemView, settings: SettingsView, mcp: McpView, household: HouseholdView }
+const BACK_LABEL = { bot: 'Quay lại trợ lý', event: 'Quay lại thao tác', confirm: 'Quay lại', system: 'Quay lại', settings: 'Quay lại', mcp: 'Quay lại MCP', household: 'Quay lại hộ' }
 
 /* ---------- Panel (Mantine Drawer): trượt từ phải, một lớp duy nhất, Esc/bấm ngoài để đóng, trả focus về chỗ mở ---------- */
 

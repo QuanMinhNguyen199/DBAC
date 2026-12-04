@@ -1,8 +1,10 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { useApp, agentOf, botsUsing, latestReady, readyVersions, versionIn } from '../store.jsx'
 import { BASE_LATEST, MCP_CATALOG, MODELS, PERSONA_FILES, mcpInfo } from '../fixtures.js'
-import { cx, includesText } from '../lib.js'
+import { cx, includesText, assistantName } from '../lib.js'
+import { Loader } from '@mantine/core'
 import { PageTitle, SrTitle } from '../components/Shell.jsx'
+import { TENANT } from '../tenant.js'
 import { DataTable, IdentityCell, MobileRow } from '../components/DataTable.jsx'
 import { BotStatus, Breadcrumb, BuildState, Button, Card, CardHeader, CopyButton, DemoBox, EmptyNote, Field, Icon, IconButton, InlineError, KeyValues, MemoryMeter, Meter, Mono, SearchInput, Segments, Select, Tabs, TextArea, TextInput, Toggle } from '../components/ui.jsx'
 
@@ -11,7 +13,7 @@ import { BotStatus, Breadcrumb, BuildState, Button, Card, CardHeader, CopyButton
  * Build xong chưa áp lên trợ lý; Upgrade là bước riêng (T03).
  * ====================================================================== */
 
-const inFlight = v => ['queued', 'running', 'built'].includes(v.state)
+const inFlight = v => ['mr', 'queued', 'running', 'built'].includes(v.state)
 const versionLabel = v => v.name ?? `commit ${v.commit}`
 
 function SourceNotice() {
@@ -116,8 +118,7 @@ export function AgentCreate() {
   if (!can.admin) return <PermissionNote title="Tạo Agent" text="Chỉ quản trị viên được tạo, nhân bản, sửa và build Agent (AGENT phần 5)." />
   return (
     <>
-      <Breadcrumb items={[{ label: 'Agent', onClick: () => changeTab('agent') }, { label: 'Tạo Agent' }]} />
-      <PageTitle title="Tạo Agent" />
+      <PageTitle title="Tạo Agent" back={{ label: 'Về danh sách Agent', onClick: () => changeTab('agent') }} />
       <form onSubmit={submit} noValidate ref={firstError} className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,1fr)_380px] lg:items-start">
         <Card className="grid gap-5 p-6">
           <fieldset className="m-0 grid gap-2 border-0 p-0">
@@ -134,7 +135,7 @@ export function AgentCreate() {
               </div>
             )}
           </fieldset>
-          <Field label="Mã Agent" id="f-code" hint={`Định danh kỹ thuật dự kiến: nhánh agent/${form.code || '…'}, image harbor.geo/aoc/${form.code || '…'}`} error={errors.code}>
+          <Field label="Mã Agent" id="f-code" hint={`Thư mục agents/${form.code || '…'}/ trên nhánh ${TENANT.agentBranch} (kho ${TENANT.agentRepo}), image harbor.geo/aoc/${form.code || '…'}`} error={errors.code}>
             <TextInput {...bind('code')} placeholder="vd. tro-ly-tiep-dan" autoComplete="off" spellCheck={false} className="font-mono" />
           </Field>
           <Field label="Tên hiển thị" id="f-name" hint="Đổi tên sau này không đổi mã." error={errors.name}>
@@ -187,8 +188,7 @@ export function AgentDetail() {
   const canDeploy = harborOk && viewing?.state === 'ready'
   return (
     <>
-      <Breadcrumb items={[{ label: 'Agent', onClick: () => changeTab('agent') }, { label: agent.name }]} />
-      <PageTitle title={agent.name} eyebrow={<p className="m-0 mb-1"><Mono className="text-[14px] text-muted">{agent.code}</Mono></p>} meta={agent.desc}>
+      <PageTitle title={agent.name} code={agent.code} back={{ label: 'Về danh sách Agent', onClick: () => changeTab('agent') }}>
         {can.admin && <Button onClick={() => changeTab('agent', { id: agent.code, sub: 'edit' })}><Icon name="edit" />Sửa Agent</Button>}
         <Button disabled={!canDeploy} onClick={() => changeTab('playground', { agent: agent.code, version: viewing.name })}><Icon name="chat" />Thử phiên bản</Button>
         <Button variant="dark" disabled={!canDeploy} onClick={() => changeTab('upgrade', { agent: agent.code, version: viewing.name })}><Icon name="upgrade" />Upgrade</Button>
@@ -236,9 +236,10 @@ function AgentOverview({ agent, viewing }) {
         <CardHeader title={viewing ? `Phiên bản ${versionLabel(viewing)}` : 'Chưa có phiên bản'} />
         <div className="px-6 pb-6">
           {!viewing ? (
-            <p className="m-0 text-[15px] text-muted">Agent cần được build trước khi Onboard hay Upgrade. {can.admin ? 'Mở Sửa Agent rồi Lưu và build.' : 'Liên hệ quản trị viên để build.'}</p>
+            <p className="m-0 text-[15px] text-muted">Agent cần được build trước khi Onboard hay Upgrade. {can.admin ? 'Mở Sửa Agent rồi tạo merge request.' : 'Liên hệ quản trị viên để build.'}</p>
           ) : (
             <KeyValues rows={[
+              agent.desc && ['Mô tả Agent', agent.desc],
               ['Trạng thái', <BuildState state={viewing.state} />],
               ['Build lúc', `${viewing.at} · ${viewing.by ?? '—'}`],
               ['Commit', <Mono>{viewing.commit}</Mono>],
@@ -310,20 +311,20 @@ function AgentBuilds({ agent }) {
         <Card key={v.commit} className="grid gap-3 p-6" role="status" aria-live="polite">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h2 className="m-0 text-[18px] font-medium">Build commit <Mono className="text-[16px]">{v.commit}</Mono></h2>
-              <p className="m-0 text-[14px] text-muted">Gửi lúc {v.at} bởi {v.by}</p>
+              <h2 className="m-0 text-[18px] font-medium">Merge request {v.mr} · commit <Mono className="text-[16px]">{v.commit}</Mono></h2>
+              <p className="m-0 text-[14px] text-muted">Vào nhánh <Mono>{TENANT.agentBranch}</Mono> · gửi lúc {v.at} bởi {v.by}</p>
             </div>
             <BuildState state={v.state} />
           </div>
           <ol className="m-0 flex flex-wrap gap-2 p-0">
-            {['queued', 'running', 'built', 'ready'].map((s, i, all) => {
+            {['mr', 'queued', 'running', 'built', 'ready'].map((s, i, all) => {
               const done = all.indexOf(v.state) > i
-              return <li key={s} className={cx('flex items-center gap-1.5 rounded-control px-3 py-1 text-[14px]', v.state === s ? 'bg-active text-accent' : done ? 'bg-hover text-ink' : 'text-muted')}>{done && <Icon name="check" />}{['Đã gửi', 'Đang build', 'Chờ image', 'Sẵn sàng'][i]}</li>
+              return <li key={s} className={cx('flex items-center gap-1.5 rounded-control px-3 py-1 text-[14px]', v.state === s ? 'bg-active text-accent' : done ? 'bg-hover text-ink' : 'text-muted')}>{done && <Icon name="check" />}{['MR chờ duyệt', 'Đã merge, chờ build', 'Đang build', 'Chờ image', 'Sẵn sàng'][i]}</li>
             })}
           </ol>
           <DemoBox>
-            <Button size="sm" onClick={() => advanceBuild(agent.code, v.commit)}>Bước pipeline tiếp theo</Button>
-            <Button size="sm" variant="danger" onClick={() => advanceBuild(agent.code, v.commit, true)}>Build lỗi</Button>
+            <Button size="sm" onClick={() => advanceBuild(agent.code, v.commit)}>{v.state === 'mr' ? 'Duyệt và merge MR' : 'Bước pipeline tiếp theo'}</Button>
+            <Button size="sm" variant="danger" onClick={() => advanceBuild(agent.code, v.commit, true)}>{v.state === 'mr' ? 'Đóng MR' : 'Build lỗi'}</Button>
           </DemoBox>
         </Card>
       ))}
@@ -366,12 +367,12 @@ function AgentAssistants({ agent }) {
       <DataTable label="Trợ lý sử dụng Agent" rows={rows} rowKey={b => b.key}
         empty={<EmptyNote>Chưa có trợ lý dùng {ver ? `phiên bản ${ver}` : 'Agent này'}. Đây là trạng thái bình thường của bản vừa build.</EmptyNote>}
         columns={[
-          { key: 'who', header: 'Trợ lý', cell: b => <IdentityCell title={b.name} sub={b.account} onOpen={() => openPanel('bot', b.key)} /> },
+          { key: 'who', header: 'Trợ lý', cell: b => <IdentityCell mono title={assistantName(b)} sub={b.account} onOpen={() => openPanel('bot', b.key)} /> },
           { key: 'v', header: 'Phiên bản', cell: b => <span className="font-medium">{b.version}</span> },
           { key: 's', header: 'Trạng thái', cell: b => <BotStatus status={b.status} /> },
           { key: 'm', header: 'Bộ nhớ', num: true, cell: b => <MemoryMeter memory={b.memory} /> },
         ]}
-        mobile={b => <MobileRow onOpen={() => openPanel('bot', b.key)} title={b.name} aside={<BotStatus status={b.status} />} meta={`${b.account} · ${b.version}`} />}
+        mobile={b => <MobileRow onOpen={() => openPanel('bot', b.key)} title={assistantName(b)} aside={<BotStatus status={b.status} />} meta={`${b.account} · ${b.version}`} />}
       />
     </Card>
   )
@@ -397,12 +398,52 @@ function jsonError(text) {
 const SKILL_LIMIT = 256 * 1024
 
 /** Khác biệt theo dòng: đủ đọc được thay đổi, không cần thư viện diff. */
+/**
+ * Diff theo dòng bằng dãy con chung dài nhất (LCS), như git: giữ thứ tự, có số dòng cũ/mới.
+ * Đoạn không đổi dài hơn 2×CONTEXT dòng được gộp thành một dòng “… n dòng không đổi”.
+ */
+const CONTEXT = 2
 function lineDiff(a, b) {
-  const A = a.split('\n'), B = b.split('\n'), out = []
-  const setA = new Set(A), setB = new Set(B)
-  A.forEach(l => { if (!setB.has(l)) out.push(['-', l]) })
-  B.forEach(l => { if (!setA.has(l)) out.push(['+', l]) })
-  return out
+  const A = a.split('\n'), B = b.split('\n'), n = A.length, m = B.length
+  const dp = Array.from({ length: n + 1 }, () => new Int32Array(m + 1))
+  for (let i = n - 1; i >= 0; i--) for (let j = m - 1; j >= 0; j--) dp[i][j] = A[i] === B[j] ? dp[i + 1][j + 1] + 1 : Math.max(dp[i + 1][j], dp[i][j + 1])
+  const ops = []
+  let i = 0, j = 0
+  while (i < n || j < m) {
+    if (i < n && j < m && A[i] === B[j]) { ops.push({ t: ' ', l: A[i], a: i + 1, b: j + 1 }); i++; j++ }
+    else if (j < m && (i >= n || dp[i][j + 1] >= dp[i + 1][j])) { ops.push({ t: '+', l: B[j], b: j + 1 }); j++ }
+    else { ops.push({ t: '-', l: A[i], a: i + 1 }); i++ }
+  }
+  // Gộp đoạn không đổi ở xa chỗ sửa.
+  const near = ops.map((_, k) => ops.slice(Math.max(0, k - CONTEXT), k + CONTEXT + 1).some(o => o.t !== ' '))
+  const out = []
+  for (let k = 0; k < ops.length; k++) {
+    if (near[k]) { out.push(ops[k]); continue }
+    let e = k
+    while (e < ops.length && !near[e]) e++
+    out.push({ t: '…', count: e - k })
+    k = e - 1
+  }
+  return { rows: out, added: ops.filter(o => o.t === '+').length, removed: ops.filter(o => o.t === '-').length }
+}
+
+/** Khối diff của một file: số dòng cũ | số dòng mới | dấu | nội dung. */
+function DiffView({ before, after }) {
+  const { rows } = lineDiff(before, after)
+  return (
+    <div className="max-h-80 overflow-auto font-mono text-[13px] leading-6" role="table" aria-label="Khác biệt theo dòng">
+      {rows.map((r, k) => r.t === '…' ? (
+        <div key={k} role="row" className="bg-hover px-3 text-[12.5px] text-muted"><span role="cell">… {r.count} dòng không đổi</span></div>
+      ) : (
+        <div key={k} role="row" className={cx('grid grid-cols-[3rem_3rem_1.25rem_minmax(0,1fr)]', r.t === '+' && 'bg-pos-bg text-pos', r.t === '-' && 'bg-neg-bg text-neg')}>
+          <span role="cell" className="pr-2 text-right text-muted tabular-nums select-none">{r.a ?? ''}</span>
+          <span role="cell" className="pr-2 text-right text-muted tabular-nums select-none">{r.b ?? ''}</span>
+          <span role="cell" aria-hidden="true" className="select-none">{r.t === ' ' ? '' : r.t}</span>
+          <span role="cell" className="pr-3 break-all whitespace-pre-wrap"><span className="sr-only">{r.t === '+' ? 'Thêm: ' : r.t === '-' ? 'Bỏ: ' : ''}</span>{r.l || ' '}</span>
+        </div>
+      ))}
+    </div>
+  )
 }
 
 export function AgentEditor() {
@@ -419,7 +460,10 @@ export function AgentEditor() {
   const [conflict, setConflict] = useState(false) // demo: nhánh đổi từ phiên khác
   const [conflictShown, setConflictShown] = useState(false)
   const [sending, setSending] = useState(false)
+  const [checking, setChecking] = useState(false)
   const headingRef = useRef(null)
+  // Nội dung đổi thì kết quả kiểm tra cũ không còn đúng: nút quay về “Kiểm tra”.
+  useEffect(() => { setIssues(null) }, [draft])
   const jsonErr = jsonError(jsonText ?? '{}')
 
   const changes = useMemo(() => !draft ? [] : [
@@ -456,6 +500,8 @@ export function AgentEditor() {
     if (list.length) setSection(list[0].section)
     return list
   }
+  // Kiểm tra có trạng thái ngắn “đang kiểm tra” trong nút; kết quả cũng hiện trong nút.
+  const runCheck = () => { setChecking(true); setTimeout(() => { check(); setChecking(false) }, 450) }
   const openReview = () => { if (!check().length) { setReview(true); requestAnimationFrame(() => headingRef.current?.focus()) } }
   const send = () => {
     if (conflict) { setConflictShown(true); setReview(false); return }
@@ -469,14 +515,13 @@ export function AgentEditor() {
   const SECTIONS = [['persona', 'Persona', 'file'], ['mcp', 'MCP & model', 'plug'], ['json', 'openclaw.json', 'settings'], ['skills', 'Skills', 'layers'], ['changes', 'Thay đổi', 'git']]
   return (
     <>
-      <Breadcrumb items={[{ label: 'Agent', onClick: () => changeTab('agent') }, { label: agent.name, onClick: () => changeTab('agent', { id: agent.code }) }, { label: 'Sửa' }]} />
-      <PageTitle title={`Sửa ${agent.name}`} meta={<>
-        <span>Nhánh hiện tại @ <Mono>{base.commit}</Mono></span><span aria-hidden="true">·</span>
-        <span className={cx(dirty && 'font-medium text-ink')}>{dirty ? `${changes.length} thay đổi chưa lưu` : 'Chưa có thay đổi'}</span><span aria-hidden="true">·</span>
+      <PageTitle title={`Sửa ${agent.name}`} back={{ label: `Về ${agent.name}`, onClick: () => changeTab('agent', { id: agent.code }) }} meta={<>
+        <span>Nhánh <Mono>{TENANT.agentBranch}</Mono> @ <Mono>{base.commit}</Mono></span><span aria-hidden="true">·</span>
+        <span className={cx(dirty && 'font-medium text-ink')}>{dirty ? `${changes.length} thay đổi chưa lưu` : 'Chưa có thay đổi'}</span>
       </>}>
-        <Button onClick={check}><Icon name="check" />Kiểm tra</Button>
+        <CheckButton checking={checking} issues={issues} onClick={runCheck} />
         <Button onClick={() => setSection('changes')} disabled={!dirty}><Icon name="git" />Xem thay đổi</Button>
-        <Button variant="primary" onClick={openReview} disabled={!dirty || sending}>Lưu và build</Button>
+        <Button variant="primary" onClick={openReview} disabled={!dirty || sending}><Icon name="git" />Tạo merge request</Button>
       </PageTitle>
 
       {conflictShown && (
@@ -489,18 +534,18 @@ export function AgentEditor() {
           </div>
         </Card>
       )}
-      {issues && (issues.length
-        ? <Card className="grid gap-2 border-neg-line p-5" role="alert"><p className="m-0 font-medium text-neg">Kiểm tra thấy {issues.length} lỗi</p><ul className="m-0 grid gap-1 pl-5 text-[14px]">{issues.map((i, k) => <li key={k}><button type="button" className="text-left underline underline-offset-4" onClick={() => setSection(i.section)}>{i.file}</button>: {i.text}</li>)}</ul></Card>
-        : <p role="status" className="m-0 flex items-center gap-2 text-[14px] text-muted"><Icon name="check" />Không thấy lỗi</p>)}
+      {issues?.length > 0 && (
+        <Card className="grid gap-2 border-neg-line p-5"><ul className="m-0 grid gap-1 pl-5 text-[14px]">{issues.map((i, k) => <li key={k}><button type="button" className="text-left underline underline-offset-4" onClick={() => setSection(i.section)}>{i.file}</button>: {i.text}</li>)}</ul></Card>
+      )}
 
       {review && (
         <Card className="grid gap-4 p-6">
-          <h2 ref={headingRef} tabIndex={-1} className="m-0 text-[18px] font-medium outline-none">Tóm tắt trước khi Lưu và build</h2>
+          <h2 ref={headingRef} tabIndex={-1} className="m-0 text-[18px] font-medium outline-none">Tóm tắt merge request</h2>
           <ul className="m-0 grid gap-1 pl-5 text-[15px]">{changes.map(c => <li key={c.file}><Mono>{c.file}</Mono>{c.removed && ' (xóa)'}</li>)}</ul>
           <p className="m-0 text-[15px]">MCP: {draft.mcp.map(m => mcpInfo(m)?.name ?? m).join(', ') || 'không bật'} · Model: {draft.model.primary}{draft.model.fallback && ` / ${draft.model.fallback}`}</p>
-          <p className="m-0 text-[15px]">Gom tất cả thành <strong className="font-medium">một commit</strong> và một lần build. <strong className="font-medium">Chưa áp lên trợ lý</strong>: Upgrade là bước riêng.</p>
+          <p className="m-0 text-[15px]">Gom tất cả thành <strong className="font-medium">một merge request</strong> vào nhánh <Mono>{TENANT.agentBranch}</Mono>. Build chạy sau khi MR được merge. <strong className="font-medium">Chưa áp lên trợ lý</strong>: Upgrade là bước riêng.</p>
           <div className="flex flex-wrap gap-2">
-            <Button variant="primary" onClick={send} disabled={sending}>{sending ? 'Đang gửi…' : 'Gửi build'}</Button>
+            <Button variant="primary" onClick={send} disabled={sending}>{sending ? 'Đang gửi…' : 'Gửi merge request'}</Button>
             <Button variant="ghost" onClick={() => setReview(false)}>Quay lại sửa</Button>
           </div>
         </Card>
@@ -577,9 +622,12 @@ export function AgentEditor() {
             <div className="grid gap-4">
               {!changes.length && <p className="m-0 text-[15px] text-muted">Chưa có thay đổi nào.</p>}
               {changes.map(c => (
-                <section key={c.file} className="rounded-inner border border-line">
-                  <h3 className="m-0 border-b border-rule px-4 py-2 text-[15px] font-medium"><Mono>{c.file}</Mono>{c.removed && <span className="text-[14px] text-muted"> · xóa</span>}</h3>
-                  <pre className="m-0 max-h-64 overflow-auto px-4 py-2 font-mono text-[13.5px] leading-6">{lineDiff(c.before, c.after).map(([s, l], i) => <div key={i} className={s === '+' ? 'bg-pos-bg text-pos' : 'bg-neg-bg text-neg'}><span aria-hidden="true">{s} </span><span className="sr-only">{s === '+' ? 'Thêm: ' : 'Bỏ: '}</span>{l || ' '}</div>)}</pre>
+                <section key={c.file} className="overflow-hidden rounded-inner border border-line">
+                  <h3 className="m-0 flex flex-wrap items-center justify-between gap-2 border-b border-rule px-4 py-2 text-[15px] font-medium">
+                    <span><Mono>{c.file}</Mono>{c.removed && <span className="text-[14px] text-muted"> · xóa</span>}</span>
+                    {(() => { const d = lineDiff(c.before, c.after); return <span className="font-mono text-[13px] font-normal tabular-nums"><span className="text-pos">+{d.added}</span> <span className="text-neg">−{d.removed}</span></span> })()}
+                  </h3>
+                  <DiffView before={c.before} after={c.after} />
                 </section>
               ))}
               {dirty && <Button variant="ghost" className="justify-self-start" onClick={discard}><Icon name="restore" />Bỏ mọi thay đổi</Button>}
@@ -587,10 +635,23 @@ export function AgentEditor() {
           )}
         </Card>
       </div>
-      <DemoBox>
-        <Button size="sm" onClick={() => setConflict(true)} disabled={conflict}>{conflict ? 'Nhánh đã đổi (lần gửi tới sẽ gặp 409)' : 'Nhánh vừa đổi từ phiên khác'}</Button>
-        <Button size="sm" onClick={() => changeTab('agent', { id: agent.code })}>Về trang Agent</Button>
-      </DemoBox>
+    </>
+  )
+}
+
+/** Nút Kiểm tra: trạng thái nằm trong nút (đang kiểm tra / không có lỗi / n lỗi), có thông báo cho trình đọc màn hình. */
+function CheckButton({ checking, issues, onClick }) {
+  const ok = issues && !issues.length, bad = issues?.length > 0
+  return (
+    <>
+      <Button onClick={onClick} disabled={checking} aria-label={checking ? 'Đang kiểm tra' : bad ? `Kiểm tra lại, có ${issues.length} lỗi` : ok ? 'Kiểm tra lại, không có lỗi' : 'Kiểm tra'}
+        className={cx('transition-colors', ok && '!border-pos/40 !text-pos', bad && '!border-neg-line !text-neg')}>
+        {checking ? <><Loader size={14} color="currentColor" />Đang kiểm tra</>
+          : bad ? <><Icon name="alert" />{issues.length} lỗi</>
+            : ok ? <><Icon name="check" />Không có lỗi</>
+              : <><Icon name="check" />Kiểm tra</>}
+      </Button>
+      <span role="status" className="sr-only">{checking ? 'Đang kiểm tra' : bad ? `Kiểm tra thấy ${issues.length} lỗi` : ok ? 'Kiểm tra không thấy lỗi' : ''}</span>
     </>
   )
 }

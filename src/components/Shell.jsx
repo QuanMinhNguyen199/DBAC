@@ -1,6 +1,7 @@
 import { useEffect, useId, useState, useTransition } from 'react'
-import { Avatar, Button as MButton, Combobox, FloatingIndicator, Indicator, Popover, TextInput, Tooltip, UnstyledButton, useCombobox } from '@mantine/core'
-import { ROLES, cx, includesText } from '../lib.js'
+import { Avatar, Combobox, FloatingIndicator, Indicator, Menu, Popover, TextInput, Tooltip, UnstyledButton, useCombobox } from '@mantine/core'
+import { ROLES, cx, includesText, assistantName } from '../lib.js'
+import { TENANT } from '../tenant.js'
 import { MONITOR_ROUTES, SCENARIOS, useApp } from '../store.jsx'
 import { ListToolbar } from '../screens/Agents.jsx'
 import { BotStatus, Icon, IconButton, SLIDE_MS, Select, Tabs, useKeepInView } from './ui.jsx'
@@ -22,7 +23,10 @@ const MORE = [
 /** Trạng thái thành phần suy từ nguồn dữ liệu hiện có; không viết cứng “Hệ thống ổn định”. */
 export function systemComponents(sources) {
   return [
-    { name: 'AOC API và DB', ok: true },
+    { name: `AOC API và DB (tenant ${TENANT.id})`, ok: true },
+    { name: 'Synapse: máy chủ chat của tenant', ok: true },
+    { name: `Temporal: namespace ${TENANT.temporalNamespace}`, ok: true },
+    { name: 'Keycloak: đăng nhập', ok: true },
     { name: 'Prometheus: trạng thái Agent', ok: sources.metrics === 'ok' },
     { name: 'Prometheus: bộ nhớ dài hạn', ok: sources.memory === 'ok' },
     { name: 'Nhật ký thao tác', ok: sources.log === 'ok' },
@@ -54,7 +58,7 @@ function GlobalSearch({ inputRef }) {
   const { bots, openPanel } = useApp()
   const [query, setQuery] = useState('')
   const combobox = useCombobox({ onDropdownClose: () => combobox.resetSelectedOption() })
-  const matches = query.trim() ? bots.filter(b => includesText(`${b.name} ${b.account}`, query)).slice(0, 6) : []
+  const matches = query.trim() ? bots.filter(b => includesText(`${assistantName(b)} ${b.account}`, query)).slice(0, 6) : []
   useEffect(() => { combobox.selectFirstOption() }, [query]) // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
@@ -75,7 +79,7 @@ function GlobalSearch({ inputRef }) {
             {matches.map(b => (
               <Combobox.Option key={b.key} value={b.key} className="search-option flex items-center justify-between gap-3 rounded-inner px-3 py-2">
                 <span className="min-w-0">
-                  <span className="block truncate text-[15px] font-medium">{b.name}</span>
+                  <span className="block truncate font-mono text-[14px] font-medium">{assistantName(b)}</span>
                   <span className="block truncate text-[14px] text-muted">{b.account}</span>
                 </span>
                 <BotStatus status={b.status} />
@@ -116,8 +120,9 @@ function MoreMenu({ buttonRef }) {
           {MORE.map(m => (
             <li key={m.id}>
               <a href={`#/${m.id}`} aria-current={tab === m.id ? 'page' : undefined} onClick={e => { e.preventDefault(); setOpen(false); changeTab(m.id) }}
-                className={cx('flex items-center gap-3 rounded-inner px-3 py-2.5 text-[15px] font-medium transition-colors duration-150 hover:bg-hover', tab === m.id && 'bg-hover')}>
-                <span aria-hidden="true" className="grid size-9 place-items-center rounded-full bg-hover"><Icon name={m.icon} /></span>{m.label}
+                className={cx('flex items-center gap-3 rounded-inner px-3 py-2.5 text-[15px] font-medium transition-colors duration-150', tab === m.id ? 'bg-active text-accent' : 'hover:bg-hover')}>
+                <span aria-hidden="true" className={cx('grid size-9 place-items-center rounded-full', tab === m.id ? 'bg-surface text-accent' : 'bg-hover')}><Icon name={m.icon} /></span>{m.label}
+                {tab === m.id && <Icon name="check" className="ml-auto text-accent" />}
               </a>
             </li>
           ))}
@@ -177,18 +182,15 @@ export function Topbar({ searchRef }) {
     <header className="flex flex-wrap items-center gap-3 px-4 pt-4 md:px-6 lg:flex-nowrap lg:px-8 lg:pt-6">
       <a href="#/overview" onClick={e => { e.preventDefault(); changeTab('overview') }} className={cx(PILL, 'gap-2.5 font-semibold')}>
         <span aria-hidden="true" className="size-2.5 rounded-full bg-action" />AOC
+        <span className="border-l border-line pl-2.5 font-normal text-muted" title={`Tenant ${TENANT.id} · namespace ${TENANT.namespace}`}>
+          <span className="sr-only">Tenant </span>{TENANT.id}
+        </span>
       </a>
       <GlobalSearch inputRef={searchRef} />
 
       <NavBar />
 
       <div className="ml-auto flex items-center gap-2 lg:ml-0">
-        <MButton variant="default" radius="xl" size="md" onClick={() => openPanel('settings', 'all')} aria-label={failing ? 'Cài đặt, có nguồn dữ liệu chưa phản hồi' : 'Cài đặt'}
-          leftSection={<Icon name="settings" />} classNames={{ root: '!hidden font-normal sm:!inline-block' }}
-          rightSection={failing ? <span aria-hidden="true" className="size-2 rounded-full bg-warn" /> : null}>
-          Cài đặt
-        </MButton>
-        <IconButton icon="settings" label={failing ? 'Cài đặt, có nguồn dữ liệu chưa phản hồi' : 'Cài đặt'} onClick={() => openPanel('settings', 'all')} className="!size-[42px] sm:!hidden" />
         <Tooltip label="Thao tác lỗi">
           <Indicator label={counts.failed} disabled={!counts.failed} size={18} offset={4} color="var(--color-neg)" classNames={{ indicator: '!text-white text-[11px] font-semibold tabular-nums' }}>
             <UnstyledButton onClick={() => changeTab('activity', { status: 'failed' })} aria-label={`Thao tác lỗi: ${counts.failed}`}
@@ -197,10 +199,26 @@ export function Topbar({ searchRef }) {
             </UnstyledButton>
           </Indicator>
         </Tooltip>
-        <Tooltip label={`${r.account} · ${r.label}`}>
-          <Avatar radius="xl" size={42} className="theme-dark" classNames={{ placeholder: '!bg-ground !text-ink text-[14px] font-medium' }} tabIndex={0}
-            aria-label={`Tài khoản ${r.account}, vai trò ${r.label}`}>{r.account.slice(0, 2).toUpperCase()}</Avatar>
-        </Tooltip>
+        {/* Menu tài khoản: thông tin tài khoản và Cài đặt. Nguồn dữ liệu chưa phản hồi thì có chấm cảnh báo trên ảnh đại diện. */}
+        <Menu position="bottom-end" offset={8} radius="lg" shadow="lg" width={260} transitionProps={{ transition: 'pop-top-right', duration: 160 }}>
+          <Menu.Target>
+            <UnstyledButton aria-label={`Tài khoản ${r.account}, vai trò ${r.label}${failing ? '. Có nguồn dữ liệu chưa phản hồi' : ''}`} className="press relative rounded-full">
+              <Avatar radius="xl" size={42} className="theme-dark" classNames={{ placeholder: '!bg-ground !text-ink text-[14px] font-medium' }}>{r.account.slice(0, 2).toUpperCase()}</Avatar>
+              {failing && <span aria-hidden="true" className="absolute -top-0.5 -right-0.5 size-3 rounded-full border-2 border-surface bg-warn" />}
+            </UnstyledButton>
+          </Menu.Target>
+          <Menu.Dropdown className="p-1.5">
+            <div className="px-3 pt-2 pb-2.5">
+              <p className="m-0 text-[15px] font-medium">{r.account}</p>
+              <p className="m-0 text-[14px] text-muted">{r.label} · tenant {TENANT.id}</p>
+            </div>
+            <Menu.Divider />
+            <Menu.Item leftSection={<Icon name="settings" />} onClick={() => openPanel('settings', 'all')} className="rounded-inner text-[15px]"
+              rightSection={failing ? <span className="flex items-center gap-1 text-[13px] text-warn"><Icon name="alert" className="size-3.5" />Có lỗi nguồn</span> : null}>
+              Cài đặt
+            </Menu.Item>
+          </Menu.Dropdown>
+        </Menu>
       </div>
     </header>
   )
@@ -211,13 +229,22 @@ export function Topbar({ searchRef }) {
 /** Trang danh sách trùng tên mục điều hướng: không lặp tiêu đề lớn, chỉ giữ h1 cho trình đọc màn hình. */
 export const SrTitle = ({ title }) => <h1 className="sr-only">{title}</h1>
 
-export function PageTitle({ title, meta, children, eyebrow }) {
+/**
+ * Tiêu đề trang. back: { label, onClick } thay cho breadcrumb (nút quay lại bên trái tiêu đề);
+ * code: mã định danh hiện nhỏ cạnh tên (mã Agent, tài khoản) thay cho một dòng riêng.
+ */
+export function PageTitle({ title, meta, children, eyebrow, back, code }) {
   return (
-    <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
-      <div className="min-w-0">
-        {eyebrow}
-        <h1 className="m-0 text-[28px] leading-[1.2] font-normal tracking-[-0.02em] md:text-[32px]">{title}</h1>
-        {meta && <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[14px] text-muted">{meta}</div>}
+    <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+      <div className="flex min-w-0 items-center gap-3">
+        {back && <IconButton icon="back" label={back.label} onClick={back.onClick} />}
+        <div className="min-w-0">
+          {eyebrow}
+          <h1 className="m-0 flex flex-wrap items-baseline gap-x-3 text-[28px] leading-[1.2] font-normal tracking-[-0.02em] md:text-[32px]">
+            {title}{code && <span className="font-mono text-[14px] tracking-normal text-muted">{code}</span>}
+          </h1>
+          {meta && <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[14px] text-muted">{meta}</div>}
+        </div>
       </div>
       {children && <div className="flex flex-wrap items-center gap-2">{children}</div>}
     </div>

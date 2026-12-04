@@ -15,7 +15,7 @@ export const SORTS = {
 
 export function useFilteredBots() {
   const { bots, q, agent, version } = useApp()
-  return bots.filter(b => includesText(`${b.name} ${assistantName(b)} ${b.account}`, q) && (!agent || b.agent === agent) && (!version || b.version === version))
+  return bots.filter(b => includesText(`${assistantName(b)} ${b.account}`, q) && (!agent || b.agent === agent) && (!version || b.version === version))
 }
 
 /** Thanh công cụ: tìm trong bảng, lọc Agent, sắp xếp; children là hành động thêm. */
@@ -24,7 +24,7 @@ export function ListToolbar({ sortOptions, defaultSort, children }) {
   const agents = [...new Set(bots.map(b => b.agent))]
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <SearchInput label="Lọc danh sách theo tên hoặc tài khoản" placeholder="Tên hoặc tài khoản" value={q} onChange={e => setFilter('q', e.target.value)} className="w-full sm:w-64" />
+      <SearchInput label="Lọc danh sách theo tên hoặc tài khoản" placeholder="Tên trợ lý hoặc tài khoản" value={q} onChange={e => setFilter('q', e.target.value)} className="w-full sm:w-64" />
       <Select label="Agent" value={agent} onChange={e => setFilter('agent', e.target.value)} className="flex-1 sm:flex-none">
         <option value="">Mọi Agent</option>
         {agents.map(a => <option key={a} value={a}>{a}</option>)}

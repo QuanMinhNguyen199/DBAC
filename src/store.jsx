@@ -1,7 +1,8 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
+import { TENANT } from './tenant.js'
 import { SNAPSHOT_AT, baseBots, initialEvents, offBot } from './data.js'
 import { AGENTS, BATCH_E7, HKD_SLOTS, hashOf, initialMemory } from './fixtures.js'
-import { ROLES, isRunning } from './lib.js'
+import { ROLES, isRunning, assistantName, accountSlug } from './lib.js'
 
 /* ---------- Trạng thái mẫu (chế độ demo) ---------- */
 
@@ -178,9 +179,9 @@ export function AppProvider({ children }) {
     /* ---------- Giám sát ---------- */
     requestRepair: (bot, actor) => {
       const id = newId('e')
-      addEvent({ id, action: 'Repair', target: bot.name, actor, status: 'pending', detail: 'Đã nhận yêu cầu, đang khôi phục trợ lý', bots: [bot.key] })
+      addEvent({ id, action: 'Repair', target: assistantName(bot), actor, status: 'pending', detail: 'Đã nhận yêu cầu, đang khôi phục trợ lý', bots: [bot.key] })
       setDrawer(current => [...(current ?? []).filter(e => e.type !== 'confirm'), { type: 'event', id }])
-      announce(`Đã nhận yêu cầu Repair cho ${bot.name}. Thao tác mô phỏng, không tác động hệ thống thật.`)
+      announce(`Đã nhận yêu cầu Repair cho ${assistantName(bot)}. Thao tác mô phỏng, không tác động hệ thống thật.`)
     },
     rerunEvent: (event, actor) => {
       const id = newId('e')
@@ -210,16 +211,16 @@ export function AppProvider({ children }) {
         branch.commit = hashOf(code + Date.now()).slice(0, 8)
         return [...list, { code, name, desc, updatedAt: `04/12 ${nextTime()}`, base: from?.base ?? 'openclaw-base:2.4', branch, versions: [], createdBy: actor, clonedFrom: from ? `${from.code} @ ${from.branch.commit}` : null }]
       })
-      announce(`Đã tạo nhánh cho Agent ${name}. Chưa có phiên bản nào được build.`)
+      announce(`Đã tạo Agent ${name} (thư mục agents/${code}/ trên nhánh ${TENANT.agentBranch}). Chưa có phiên bản nào được build.`)
     },
     saveAndBuild: (code, branch, actor) => {
       const commit = hashOf(JSON.stringify(branch) + Date.now()).slice(0, 8)
       setAgents(list => list.map(a => a.code !== code ? a : {
         ...a, updatedAt: `04/12 ${nextTime()}`,
         branch: { ...clone(branch), commit },
-        versions: [{ name: null, commit, at: `04/12 ${nextTime()}`, by: actor, state: 'queued', base: a.base, mcp: [...branch.mcp], model: branch.model.primary }, ...a.versions],
+        versions: [{ name: null, commit, mr: `!${100 + (seq.current += 1)}`, at: `04/12 ${nextTime()}`, by: actor, state: 'mr', base: a.base, mcp: [...branch.mcp], model: branch.model.primary }, ...a.versions],
       }))
-      announce('Đã gửi build cho Agent này. Chưa áp lên trợ lý.')
+      announce(`Đã tạo merge request vào nhánh ${TENANT.agentBranch}. Build chạy sau khi MR được merge; chưa áp lên trợ lý.`)
       return commit
     },
     /** Demo: chuyển pipeline sang bước tiếp theo theo phản hồi giả lập; tên phiên bản do “server” cấp khi có image. */
@@ -230,8 +231,8 @@ export function AppProvider({ children }) {
         return {
           ...a, versions: a.versions.map(v => {
             if (v.commit !== commit) return v
-            if (fail) return { ...v, state: 'failed', error: 'Pipeline lỗi ở bước kiểm tra cấu hình (mô phỏng).' }
-            const next = { queued: 'running', running: 'built', built: 'ready' }[v.state] ?? v.state
+            if (fail) return { ...v, state: 'failed', error: v.state === 'mr' ? `Merge request ${v.mr} bị đóng, không merge (mô phỏng).` : 'Pipeline lỗi ở bước kiểm tra cấu hình (mô phỏng).' }
+            const next = { mr: 'queued', queued: 'running', running: 'built', built: 'ready' }[v.state] ?? v.state
             return next === 'ready' ? { ...v, state: 'ready', name: `v${Math.max(0, ...named) + 1}`, image: `harbor.geo/aoc/${code}:v${Math.max(0, ...named) + 1}`, digest: 'sha256:…mô phỏng' } : { ...v, state: next }
           }),
         }
@@ -246,8 +247,8 @@ export function AppProvider({ children }) {
     /* ---------- Trợ lý: Onboard (T02), Upgrade theo lô (T03) ---------- */
     onboard: ({ person, agent, version }, actor) => {
       const id = newId('e'), key = newId('n')
-      addEvent({ id, action: 'Onboard', target: person.name, actor, status: 'pending', detail: `Đang khởi tạo trợ lý ${agent} ${version}`, step: 0, bots: [], onboard: { key, person, agent, version } })
-      announce(`Đã nhận yêu cầu Onboard cho ${person.name}. Gửi thành công chỉ có nghĩa yêu cầu đã được nhận.`)
+      addEvent({ id, action: 'Onboard', target: assistantName(person), actor, status: 'pending', detail: `Đang khởi tạo trợ lý ${agent} ${version}`, step: 0, bots: [], onboard: { key, person, agent, version } })
+      announce(`Đã nhận yêu cầu Onboard trợ lý ${assistantName(person)} cho tài khoản ${person.account}. Gửi thành công chỉ có nghĩa yêu cầu đã được nhận.`)
       return id
     },
     /** Demo: Onboard hoàn tất → thêm trợ lý ở trạng thái “Chưa có số liệu” cho tới lần đo kế tiếp. */

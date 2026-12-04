@@ -135,11 +135,12 @@ export function MemoryLevel({ memory }) {
 
 /** Trạng thái phiên bản/build (A05). Ánh xạ UI đề xuất; phải map với enum API thật. */
 export const BUILD_STATE = {
-  queued: ['run', 'clock', 'Đã gửi, chờ build'],
+  mr: ['run', 'git', 'MR chờ duyệt'],
+  queued: ['run', 'clock', 'Đã merge, chờ build'],
   running: ['run', 'clock', 'Đang build'],
   built: ['warn', 'clock', 'Build xong, chờ image'],
   ready: ['quiet', 'check', 'Sẵn sàng thử/Upgrade'],
-  failed: ['neg', 'alert', 'Build lỗi'],
+  failed: ['neg', 'alert', 'Lỗi'],
   unknown: ['quiet', 'help', 'Chưa lấy được trạng thái'],
 }
 export function BuildState({ state }) {

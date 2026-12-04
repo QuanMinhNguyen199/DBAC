@@ -4,6 +4,7 @@
  * Fixture chuẩn (DASHBOARD-DESIGN §15): 30 trợ lý = 26 hoạt động + 4 không hoạt động; 29 đo được bộ nhớ;
  * 2 từ 80% (1 từ 90%); 9 thao tác = 4 thành công + 3 lỗi + 2 đang chạy.
  */
+import { tenantAccount } from './tenant.js'
 
 export const SAMPLE_DATE = '01/12/2026'
 export const SNAPSHOT_AT = '09:42'
@@ -36,7 +37,7 @@ const versionOf = i => i === 4 ? 'v3' : i % 3 === 0 ? 'v7' : i % 3 === 1 ? 'v12'
 
 // Phần tử thứ 5 (tùy chọn): tên bot riêng, cho bot không gắn tài khoản cán bộ (pod HKD dùng chung).
 const makeBot = ([name, account, memory, status, assistant], index) => ({
-  key: `b${index}`, name, account, memory, status, ...(assistant && { assistant }),
+  key: `b${index}`, name, account: tenantAccount(account), memory, status, ...(assistant && { assistant }),
   capacityGib: DEFAULT_CAPACITY_GIB,
   agent: agentOf(index),
   version: versionOf(index),
@@ -65,15 +66,15 @@ export const ONBOARD_STEPS = [
  * bots: khóa trợ lý liên quan (nếu có trong danh sách). step: bước đang chạy hoặc bước dừng (chỉ Onboard).
  */
 export const initialEvents = [
-  { id: 'e1', day: 'today', time: '09:40', action: 'Onboard', target: 'Lê Minh Châu', actor: 'aoc_admin', status: 'pending', detail: 'Đang khởi tạo trợ lý', bots: ['b3'], step: 5 },
-  { id: 'e2', day: 'today', time: '09:35', action: 'Onboard', target: 'Lê Thu Hà', actor: 'aoc_admin', status: 'failed', detail: 'Dừng ở bước tạo phòng chat: hệ thống chat đang quá tải', bots: [], step: 2, error: 'Hệ thống chat trả mã 429 (quá tải). Có thể chạy lại sau ít phút.', endedAt: '09:36' },
+  { id: 'e1', day: 'today', time: '09:40', action: 'Onboard', target: 'openclaw-lmchau-ai', actor: 'aoc_admin', status: 'pending', detail: 'Đang khởi tạo trợ lý', bots: ['b3'], step: 5 },
+  { id: 'e2', day: 'today', time: '09:35', action: 'Onboard', target: 'openclaw-lthha-ai', actor: 'aoc_admin', status: 'failed', detail: 'Dừng ở bước tạo phòng chat: hệ thống chat đang quá tải', bots: [], step: 2, error: 'Hệ thống chat trả mã 429 (quá tải). Có thể chạy lại sau ít phút.', endedAt: '09:36' },
   { id: 'e3', day: 'today', time: '09:30', action: 'Onboard', target: 'Lô 12 cán bộ phòng Tin học', actor: 'aoc_admin', status: 'pending', detail: 'Xong 7/12, 3 đang tạo, 1 lỗi', bots: [] },
-  { id: 'e4', day: 'today', time: '09:20', action: 'Repair', target: 'Đỗ Việt Dũng', actor: 'aoc_admin', status: 'success', detail: 'Đã khôi phục trợ lý và nhận cấu hình MCP mới', bots: ['b6'], endedAt: '09:24' },
-  { id: 'e5', day: 'today', time: '09:15', action: 'Đổi MCP', target: 'Tenant .han · 10 trợ lý', actor: 'aoc_admin', status: 'success', detail: 'Bật Calendar, sửa khóa Plane', bots: [], endedAt: '09:16' },
-  { id: 'e6', day: 'today', time: '09:05', action: 'Repair', target: 'test vnoo', actor: 'vanhanh01', status: 'failed', detail: 'Đã khởi tạo lại nhưng trợ lý chưa hoạt động', bots: ['b1'], endedAt: '09:12' },
-  { id: 'e7', day: 'today', time: '08:42', action: 'Upgrade', target: '8 trợ lý · a4', actor: 'aoc_admin', status: 'failed', detail: 'Xong 6/8. Phan Thị Yến, Ngô Đức Long chưa hoạt động', bots: ['b0', 'b2'], endedAt: '08:58' },
-  { id: 'e8', day: 'today', time: '07:30', action: 'Tắt trợ lý', target: 'Trần Minh Quân', actor: 'aoc_admin', status: 'success', detail: 'Cán bộ chuyển công tác, giữ bộ nhớ 30 ngày', bots: ['b30'], endedAt: '07:31' },
-  { id: 'e9', day: 'yesterday', time: '16:20', action: 'Reset', target: 'Đinh Cao Cường', actor: 'vanhanh01', status: 'success', detail: 'Xóa phiên làm việc cũ, giữ bộ nhớ dài hạn', bots: ['b5'], endedAt: '16:22' },
+  { id: 'e4', day: 'today', time: '09:20', action: 'Repair', target: 'openclaw-dvdung-ai', actor: 'aoc_admin', status: 'success', detail: 'Đã khôi phục trợ lý và nhận cấu hình MCP mới', bots: ['b6'], endedAt: '09:24' },
+  { id: 'e5', day: 'today', time: '09:15', action: 'Đổi MCP', target: 'tro-ly-van-ban-cong-viec v7 · 10 trợ lý', actor: 'aoc_admin', status: 'success', detail: 'Bật Calendar, sửa khóa Plane', bots: [], endedAt: '09:16' },
+  { id: 'e6', day: 'today', time: '09:05', action: 'Repair', target: 'openclaw-vnoo-ai', actor: 'vanhanh01', status: 'failed', detail: 'Đã khởi tạo lại nhưng trợ lý chưa hoạt động', bots: ['b1'], endedAt: '09:12' },
+  { id: 'e7', day: 'today', time: '08:42', action: 'Upgrade', target: '8 trợ lý → tro-ly-tax-a360 v12', actor: 'aoc_admin', status: 'failed', detail: 'Xong 6/8. openclaw-ptyen-ai, openclaw-ndlong-ai chưa hoạt động', bots: ['b0', 'b2'], endedAt: '08:58' },
+  { id: 'e8', day: 'today', time: '07:30', action: 'Tắt trợ lý', target: 'openclaw-tmquan-ai', actor: 'aoc_admin', status: 'success', detail: 'Cán bộ chuyển công tác, giữ bộ nhớ 30 ngày', bots: ['b30'], endedAt: '07:31' },
+  { id: 'e9', day: 'yesterday', time: '16:20', action: 'Reset', target: 'openclaw-dccuong-ai', actor: 'vanhanh01', status: 'success', detail: 'Xóa phiên làm việc cũ, giữ bộ nhớ dài hạn', bots: ['b5'], endedAt: '16:22' },
 ]
 
 /**
@@ -88,4 +89,4 @@ export const history24h = [
   { minute: 1440, label: '09:42', value: 26 },
 ]
 /** Mốc sự kiện có trong nhật ký (thao tác e7). Chỉ ghi trùng thời điểm, không khẳng định nguyên nhân. */
-export const HISTORY_ANNOTATION = { minute: 1380, name: 'Upgrade .a4', time: '08:42' }
+export const HISTORY_ANNOTATION = { minute: 1380, name: 'Upgrade 8 trợ lý', time: '08:42' }

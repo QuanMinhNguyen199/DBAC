@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react'
 import { useApp, agentOf, readyVersions, runningEventFor, versionIn } from '../store.jsx'
 import { mcpInfo } from '../fixtures.js'
-import { cx, eventTime, includesText } from '../lib.js'
+import { cx, eventTime, includesText, assistantName } from '../lib.js'
 import { Checkbox } from '@mantine/core'
 import { PageTitle, SrTitle } from '../components/Shell.jsx'
 import { DataTable, IdentityCell, MobileRow } from '../components/DataTable.jsx'
@@ -39,7 +39,7 @@ export default function Upgrade() {
   if (!can.act) return <PermissionNote title="Cấu hình & Upgrade" text="Upgrade dành cho vai trò vận hành (AGENT phần 2)." />
   if (mode) return <BatchView id={mode} />
 
-  const rows = bots.filter(b => includesText(`${b.name} ${b.account}`, q) && (!fromAgent || b.agent === fromAgent) && (!fromVersion || b.version === fromVersion) && (!onlySelected || selection.includes(b.key)))
+  const rows = bots.filter(b => includesText(`${assistantName(b)} ${b.account}`, q) && (!fromAgent || b.agent === fromAgent) && (!fromVersion || b.version === fromVersion) && (!onlySelected || selection.includes(b.key)))
   const outside = selection.filter(k => !rows.some(b => b.key === k)).length
   const selectedBots = bots.filter(b => selection.includes(b.key))
   const classify = b => {
@@ -86,7 +86,7 @@ export default function Upgrade() {
 
       <Step n={2} title="Chọn trợ lý">
         <div className="flex flex-wrap items-center gap-2">
-          <SearchInput label="Tìm trợ lý để chọn" placeholder="Tên hoặc tài khoản" value={q} onChange={e => setQ(e.target.value)} className="w-full sm:w-64" />
+          <SearchInput label="Tìm trợ lý để chọn" placeholder="Tên trợ lý hoặc tài khoản" value={q} onChange={e => setQ(e.target.value)} className="w-full sm:w-64" />
           <Select label="Agent hiện tại" value={fromAgent} onChange={e => { setFromAgent(e.target.value); setFromVersion('') }}>
             <option value="">Mọi Agent hiện tại</option>
             {[...new Set(bots.map(b => b.agent))].map(a => <option key={a} value={a}>{a}</option>)}
@@ -105,9 +105,9 @@ export default function Upgrade() {
         <div className="rounded-inner border border-line p-1">
           <DataTable label="Trợ lý có thể Upgrade" rows={rows} rowKey={b => b.key} page={1} pageSize={25} onPage={() => {}} unit="trợ lý"
             empty={<EmptyNote>Không có trợ lý phù hợp bộ lọc.</EmptyNote>}
-            select={{ header: <span className="sr-only">Chọn</span>, label: b => `Chọn ${b.name}`, isSelected: b => selection.includes(b.key), toggle: (b, on) => setSelection(s => on ? [...new Set([...s, b.key])] : s.filter(k => k !== b.key)) }}
+            select={{ header: <span className="sr-only">Chọn</span>, label: b => `Chọn ${assistantName(b)}`, isSelected: b => selection.includes(b.key), toggle: (b, on) => setSelection(s => on ? [...new Set([...s, b.key])] : s.filter(k => k !== b.key)) }}
             columns={[
-              { key: 'who', header: 'Trợ lý', className: 'max-w-0 w-[34%]', cell: b => <IdentityCell title={b.name} sub={b.account} pressed={selection.includes(b.key)} label={`${selection.includes(b.key) ? 'Bỏ chọn' : 'Chọn'} ${b.name}`}
+              { key: 'who', header: 'Trợ lý', className: 'max-w-0 w-[34%]', cell: b => <IdentityCell mono title={assistantName(b)} sub={b.account} pressed={selection.includes(b.key)} label={`${selection.includes(b.key) ? 'Bỏ chọn' : 'Chọn'} ${assistantName(b)}`}
                 onOpen={() => setSelection(s => s.includes(b.key) ? s.filter(k => k !== b.key) : [...s, b.key])} /> },
               { key: 'cur', header: 'Hiện tại', cell: b => <span><Mono>{b.agent}</Mono> · {b.version}</span> },
               { key: 'st', header: 'Trạng thái', cell: b => <BotStatus status={b.status} /> },
@@ -115,9 +115,9 @@ export default function Upgrade() {
             ]}
             mobile={b => (
               <label className="flex cursor-pointer items-center gap-3 px-4 py-3">
-                <Checkbox aria-label={`Chọn ${b.name}`} checked={selection.includes(b.key)} onChange={e => { const on = e.currentTarget.checked; setSelection(s => on ? [...new Set([...s, b.key])] : s.filter(k => k !== b.key)) }} />
+                <Checkbox aria-label={`Chọn ${assistantName(b)}`} checked={selection.includes(b.key)} onChange={e => { const on = e.currentTarget.checked; setSelection(s => on ? [...new Set([...s, b.key])] : s.filter(k => k !== b.key)) }} />
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate text-[15px] font-semibold">{b.name}</span>
+                  <span className="block truncate font-mono text-[14px] font-semibold">{assistantName(b)}</span>
                   <span className="block truncate text-[14px] text-muted">{b.agent} · {b.version}{target.version ? ` · ${classify(b)[1]}` : ''}</span>
                 </span>
               </label>
@@ -137,7 +137,7 @@ export default function Upgrade() {
             {[...new Set(valid.map(b => `${b.agent} ${b.version}`))].map(from => (
               <p key={from} className="m-0 text-[15px]"><Mono>{from}</Mono> → <Mono>{target.agent} {target.version}</Mono>: {valid.filter(b => `${b.agent} ${b.version}` === from).length} trợ lý</p>
             ))}
-            {(groups.excluded ?? []).length > 0 && <ul className="m-0 grid gap-1 pl-5 text-[14px] text-muted">{groups.excluded.map(b => <li key={b.key}>{b.name}: {classify(b)[1]}</li>)}</ul>}
+            {(groups.excluded ?? []).length > 0 && <ul className="m-0 grid gap-1 pl-5 text-[14px] text-muted">{groups.excluded.map(b => <li key={b.key}>{assistantName(b)}: {classify(b)[1]}</li>)}</ul>}
             <ul className="m-0 grid gap-1 pl-5 text-[15px]">
               <li>Mỗi trợ lý được khởi tạo lại với image đích; cán bộ có thể bị gián đoạn trong lúc chuyển.</li>
               {olderTarget && <li>Quay về phiên bản cũ là một lần Upgrade, không phải rollback tự động. Image legacy có thể không khôi phục <Mono>openclaw.json</Mono>.</li>}
@@ -190,11 +190,11 @@ function BatchView({ id }) {
       <Card className="p-2">
         <DataTable label="Kết quả từng trợ lý" rows={batch.items} rowKey={i => i.bot}
           columns={[
-            { key: 'who', header: 'Trợ lý', cell: i => { const b = botOf(i.bot); return <IdentityCell title={b?.name ?? i.bot} sub={b?.account} onOpen={b ? () => openPanel('bot', b.key) : undefined} /> } },
+            { key: 'who', header: 'Trợ lý', cell: i => { const b = botOf(i.bot); return <IdentityCell mono title={b ? assistantName(b) : i.bot} sub={b?.account} onOpen={b ? () => openPanel('bot', b.key) : undefined} /> } },
             { key: 'res', header: 'Kết quả', cell: i => <ResultStatus status={i.status} /> },
             { key: 'err', header: 'Lỗi', cell: i => i.error ? <span className="text-[14px] text-neg">{i.error}</span> : <span className="text-muted">—</span> },
           ]}
-          mobile={i => <MobileRow title={botOf(i.bot)?.name ?? i.bot} aside={<ResultStatus status={i.status} />} meta={i.error ?? ''} onOpen={() => changeTab('assistant', { id: i.bot })} />}
+          mobile={i => <MobileRow title={botOf(i.bot) ? assistantName(botOf(i.bot)) : i.bot} aside={<ResultStatus status={i.status} />} meta={i.error ?? ''} onOpen={() => changeTab('assistant', { id: i.bot })} />}
         />
       </Card>
       {event.status === 'pending' && <DemoBox><Button size="sm" onClick={() => resolveBatch(id)}>Trả kết quả lô</Button></DemoBox>}

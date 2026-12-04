@@ -18,8 +18,8 @@
 
   --color-ground: #f3f7ff;
   --color-surface: #ffffff;
-  --color-hover: #edf3fc;
-  --color-active: #eaf0fd;
+  --color-hover: #f0f2f5;   /* hover: xám trung tính, khác sắc với nền đang chọn (xanh) để không nhầm hai trạng thái */
+  --color-active: #e3ebfd;
   --color-active-hover: #dce7fc;
   --color-line: #d7e2f4;
   --color-rule: #e8eef8;
@@ -211,15 +211,15 @@ details.motion-details[open]::details-content { block-size: auto; }
   display: grid;
   gap: 16px;
   grid-template-columns: minmax(0, 1fr);
-  grid-template-areas: "todo" "ring" "hourly" "recent" "dist";
+  grid-template-areas: "todo" "hourly" "recent" "dist";
 }
 @media (min-width: 48rem) {
-  .bento { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-areas: "todo todo" "ring dist" "hourly hourly" "recent recent"; }
+  .bento { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-areas: "todo todo" "hourly hourly" "dist recent"; }
 }
 @media (min-width: 75rem) {
-  .bento { grid-template-columns: repeat(4, minmax(0, 1fr)); grid-template-areas: "ring hourly hourly todo" "dist recent recent todo"; }
+  .bento { grid-template-columns: repeat(4, minmax(0, 1fr)); grid-template-areas: "hourly hourly hourly todo" "dist recent recent todo"; }
 }
-.area-todo { grid-area: todo; } .area-ring { grid-area: ring; } .area-hourly { grid-area: hourly; }
+.area-todo { grid-area: todo; } .area-hourly { grid-area: hourly; }
 .area-recent { grid-area: recent; } .area-dist { grid-area: dist; }
 
 /* Thanh “phần còn lại” kẻ sọc như mẫu: chỉ là nền, số liệu nằm trong chữ. */
@@ -324,7 +324,12 @@ details.motion-details[open]::details-content { block-size: auto; }
   .mantine-Input-input:not(:disabled):not([data-disabled]):not([data-error]):hover { border-color: var(--color-data); }
 }
 .mantine-Input-input:not(:disabled):not([data-disabled]):not([data-error]):focus { border-color: var(--color-focus); }
-.mantine-Input-input:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+/* Ô nhập khi focus: làm đậm chính viền ô (2px, vẽ bằng box-shadow inset nên không xê dịch bố cục), không thêm vòng ngoài. */
+.mantine-Input-input:focus, .mantine-Input-input:focus-visible { outline: none; }
+.mantine-Input-input:not(:disabled):not([data-disabled]):focus { box-shadow: inset 0 0 0 1px var(--color-focus); }
+/* Ô chọn (Select) là input chỉ đọc: Tab vào không bôi nền chữ như đang chọn văn bản. */
+.mantine-Select-input::selection { background: transparent; }
+.mantine-Input-input[data-error]:focus { border-color: var(--color-neg); box-shadow: inset 0 0 0 1px var(--color-neg); }
 .mantine-Button-root, .mantine-ActionIcon-root { transition: background-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out); }
 .mobile-row-status > span { max-width: 100%; white-space: normal; }
 

@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { HISTORY_ANNOTATION, history24h } from '../data.js'
+import { TENANT } from '../tenant.js'
 import { useApp, runningEventFor, eventsFor } from '../store.jsx'
 import { BOT_STATUS, assistantName, assistantShort, byName, cx, eventTime, formatGib, usedGib } from '../lib.js'
 import { Button, Card, CardHeader, EmptyNote, Icon, IconButton, InlineError, MemoryMeter, Meter, Mono, RESULT_ICON, Skeleton } from '../components/ui.jsx'
@@ -61,49 +62,6 @@ function MetricsRow() {
   )
 }
 
-/* ---------- Thẻ vòng: tỷ lệ trợ lý đang hoạt động ---------- */
-
-function Ring({ ratio }) {
-  const R = 70, C = 2 * Math.PI * R, TICKS = 60
-  return (
-    <svg viewBox="0 0 200 200" aria-hidden="true" className="block size-full">
-      {Array.from({ length: TICKS }, (_, i) => {
-        const a = (i / TICKS) * 2 * Math.PI - Math.PI / 2, on = i / TICKS < ratio
-        return <line key={i} x1={100 + 86 * Math.cos(a)} y1={100 + 86 * Math.sin(a)} x2={100 + (i % 5 ? 91 : 95) * Math.cos(a)} y2={100 + (i % 5 ? 91 : 95) * Math.sin(a)}
-          strokeWidth={i % 5 ? 1.5 : 2} strokeLinecap="round" className={on ? 'stroke-ink' : 'stroke-control'} />
-      })}
-      <circle cx="100" cy="100" r={R} fill="none" strokeWidth="10" className="stroke-rule" />
-      <circle cx="100" cy="100" r={R} fill="none" strokeWidth="10" strokeLinecap="round" className="motion-value stroke-data"
-        strokeDasharray={`${C * ratio} ${C}`} transform="rotate(-90 100 100)" />
-    </svg>
-  )
-}
-
-function RingCard() {
-  const { counts, sources, snapshot, changeTab, loading } = useApp()
-  const ok = sources.metrics === 'ok'
-  const ratio = counts.total ? counts.active / counts.total : 0
-  return (
-    <Card aria-labelledby="ring-title" clickable className="area-ring flex flex-col">
-      <CardHeader id="ring-title" title="Tỷ lệ hoạt động">
-        <ArrowLink label="Mở danh sách trợ lý đang hoạt động" onClick={() => changeTab('agents', { status: 'active' })} />
-      </CardHeader>
-      <div className="relative mx-auto aspect-square w-full max-w-[220px] flex-1 px-4">
-        {loading ? <Skeleton className="size-full rounded-full" /> : (
-          <>
-            <Ring ratio={ok ? ratio : 0} />
-            <div className="absolute inset-0 flex flex-col items-center justify-center">
-              <span className="text-[40px] leading-none font-normal tracking-[-0.02em] tabular-nums">{ok ? `${Math.round(ratio * 100)}%` : dash}</span>
-              <span className="mt-1 text-[14px] text-muted tabular-nums">{ok ? `${counts.active}/${counts.total} trợ lý` : 'Chưa có số liệu'}</span>
-            </div>
-          </>
-        )}
-      </div>
-      <p className="m-0 min-h-5 px-6 pt-2 pb-5 text-center text-[14px] text-muted">{!ok ? `Lần đo tốt gần nhất ${snapshot}` : [counts.off && `Đã tắt ${counts.off}`, counts.unknown && `Chưa có số liệu ${counts.unknown}`].filter(Boolean).join(' · ')}</p>
-    </Card>
-  )
-}
-
 /** Đích chính của thẻ: vùng bấm phủ cả thẻ (Card clickable). */
 const ArrowLink = ({ label, onClick }) => <IconButton icon="arrow" label={label} onClick={onClick} cardLink />
 
@@ -119,7 +77,7 @@ function hourlyBars() {
 }
 
 function HourlyCard() {
-  const { sources, snapshot, retrySource, loading, changeTab } = useApp()
+  const { sources, snapshot, retrySource, loading, changeTab, counts } = useApp()
   const bars = hourlyBars()
   const min = bars.reduce((m, b) => b.value < m.value ? b : m)
   const now = bars[bars.length - 1]
@@ -127,7 +85,7 @@ function HourlyCard() {
   const summary = `Hiện ${now.value} trợ lý lúc ${now.label}. Giữ 27–28 trong đêm; thấp nhất ${min.value} lúc ${min.label}, sau khi ${HISTORY_ANNOTATION.name} bắt đầu lúc ${HISTORY_ANNOTATION.time}. Trùng thời điểm chưa đủ để kết luận nguyên nhân.`
   return (
     <Card aria-labelledby="hourly-title" clickable className="area-hourly flex flex-col">
-      <CardHeader id="hourly-title" title="Agent hoạt động, 24 giờ">
+      <CardHeader id="hourly-title" title="Số trợ lý hoạt động, 24 giờ">
         <ArrowLink label="Mở danh sách trợ lý" onClick={() => changeTab('agents')} />
       </CardHeader>
       {loading ? <div className="flex-1 px-6 pb-6"><Skeleton className="h-[200px] w-full rounded-inner" /></div>
@@ -136,8 +94,8 @@ function HourlyCard() {
         ) : (
           <div className="flex flex-1 flex-col px-6 pb-5">
             <div className="flex items-baseline gap-3">
-              <span className="text-[40px] leading-none font-normal tracking-[-0.02em] tabular-nums">{now.value}</span>
-              <span className="text-[14px] text-muted">trợ lý lúc {now.label} · thấp nhất {min.value} lúc {min.label}</span>
+              <span className="text-[40px] leading-none font-normal tracking-[-0.02em] tabular-nums">{now.value}<span className="text-[20px] text-muted">/{counts.total}</span></span>
+              <span className="text-[14px] text-muted">trợ lý đang hoạt động lúc {now.label}</span>
             </div>
             <div role="img" aria-label={summary} className="relative mt-5 grid h-[180px] grid-cols-[28px_minmax(0,1fr)] gap-2">
               <div aria-hidden="true" className="flex flex-col justify-between pb-6 text-right text-[12px] text-muted tabular-nums"><span>30</span><span>20</span><span>10</span><span>0</span></div>
@@ -147,14 +105,22 @@ function HourlyCard() {
                     {i === markIndex && <span className="absolute -top-6 right-0 z-10 rounded-control bg-surface px-2 py-0.5 text-[11px] font-medium whitespace-nowrap text-ink shadow-[inset_0_0_0_1px_var(--color-line)]">{HISTORY_ANNOTATION.name} · {HISTORY_ANNOTATION.time}</span>}
                     <div className="relative w-full flex-1">
                       <span className="absolute inset-x-0 bottom-0 mx-auto h-full w-px border-l border-dashed border-control/60" />
-                      <span className={cx('absolute inset-x-0 bottom-0 mx-auto w-[min(6px,70%)] rounded-full', b.now ? 'bg-action' : b.value < 26 ? 'bg-data/55' : 'bg-data')} style={{ height: `${(b.value / 30) * 100}%` }} />
+                      <span className={cx('absolute inset-x-0 bottom-0 mx-auto w-[min(6px,70%)] rounded-full', b.now ? 'bg-action' : b === min ? 'bg-warn' : 'bg-data/70')} style={{ height: `${(b.value / 30) * 100}%` }} />
                       {b.now && <span className="absolute inset-x-0 -mt-7 mx-auto w-max rounded-control bg-action px-2 text-[12px] font-medium text-on-action tabular-nums" style={{ bottom: `calc(${(b.value / 30) * 100}% + 6px)` }}>{b.value}</span>}
+                      {b === min && <span className="absolute inset-x-0 mx-auto w-max text-[12px] font-medium text-warn tabular-nums" style={{ bottom: `calc(${(b.value / 30) * 100}% + 4px)` }}>{b.value}</span>}
                     </div>
                     <span className="mt-2 h-4 text-[11px] whitespace-nowrap text-muted">{b.now ? 'Nay' : i % 6 === 0 ? b.label : ''}</span>
                   </div>
                 ))}
               </div>
             </div>
+            {/* Chú giải: mỗi màu cột nghĩa là gì; mốc thao tác chỉ ghi trùng thời điểm, không kết luận nguyên nhân. */}
+            <ul className="m-0 mt-3 flex list-none flex-wrap items-center gap-x-5 gap-y-1 p-0 text-[13px] text-muted">
+              <li className="flex items-center gap-1.5"><span aria-hidden="true" className="h-3 w-1.5 rounded-full bg-data/70" />Số trợ lý hoạt động mỗi giờ</li>
+              <li className="flex items-center gap-1.5"><span aria-hidden="true" className="h-3 w-1.5 rounded-full bg-warn" />Thấp nhất: {min.value} lúc {min.label}</li>
+              <li className="flex items-center gap-1.5"><span aria-hidden="true" className="h-3 w-1.5 rounded-full bg-action" />Hiện tại</li>
+              <li>Nhãn trên cột: thao tác diễn ra lúc đó</li>
+            </ul>
           </div>
         )}
     </Card>
@@ -352,7 +318,7 @@ export default function Overview() {
         <Card>
           <CardHeader title="Chưa có trợ lý" />
           <EmptyNote action={can.act && <Button variant="dark" onClick={() => changeTab('onboard')}><Icon name="plus" />Thêm trợ lý</Button>}>
-            {can.act ? 'Cụm geo-dev chưa có trợ lý nào. Các chỉ số sẽ xuất hiện sau khi thêm trợ lý đầu tiên.' : 'Cụm geo-dev chưa có trợ lý nào. Liên hệ người vận hành để thêm trợ lý.'}
+            {can.act ? `Tenant ${TENANT.id} chưa có trợ lý nào. Các chỉ số sẽ xuất hiện sau khi thêm trợ lý đầu tiên.` : `Tenant ${TENANT.id} chưa có trợ lý nào. Liên hệ người vận hành để thêm trợ lý.`}
           </EmptyNote>
         </Card>
         <RecentEvents />
@@ -364,7 +330,6 @@ export default function Overview() {
       {header}
       <MetricsRow />
       <div className="bento">
-        <RingCard />
         <HourlyCard />
         <NeedsAttention />
         <Distribution tilesOpen={tilesOpen} onToggleTiles={() => setTilesOpen(o => !o)} />

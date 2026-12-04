@@ -1,6 +1,6 @@
 import { useApp } from '../store.jsx'
 import { keyStatus, mcpInfo } from '../fixtures.js'
-import { includesText } from '../lib.js'
+import { includesText, assistantName } from '../lib.js'
 import { SrTitle } from '../components/Shell.jsx'
 import { MobileRow } from '../components/DataTable.jsx'
 import { Button, Card, Icon, InlineError, Mono, SearchInput, Segments, Select } from '../components/ui.jsx'
@@ -14,12 +14,12 @@ import { KEY_LOOK, KeyState, requiredEnv } from './AssistantWs.jsx'
 export default function Keys() {
   const { agents, bots, q, agent, status, setFilter, changeTab, can, sources, retrySource } = useApp()
   const keys = [...new Set(agents.flatMap(a => a.versions.flatMap(v => v.mcp.flatMap(id => mcpInfo(id)?.env ?? []))))]
-  const rows = bots.filter(b => includesText(`${b.name} ${b.account}`, q) && (!agent || b.agent === agent))
+  const rows = bots.filter(b => includesText(`${assistantName(b)} ${b.account}`, q) && (!agent || b.agent === agent))
     .map(b => { const env = requiredEnv(agents, b); return { bot: b, cells: Object.fromEntries(keys.map(k => [k, keyStatus(b, k, env)])) } })
     .filter(r => !status || Object.values(r.cells).includes(status))
   const exportCsv = () => {
-    const head = ['tai_khoan', 'ten', 'agent', 'phien_ban', ...keys]
-    const body = rows.map(r => [r.bot.account, r.bot.name, r.bot.agent, r.bot.version, ...keys.map(k => KEY_LOOK[r.cells[k]][2])])
+    const head = ['tai_khoan', 'tro_ly', 'agent', 'phien_ban', ...keys]
+    const body = rows.map(r => [r.bot.account, assistantName(r.bot), r.bot.agent, r.bot.version, ...keys.map(k => KEY_LOOK[r.cells[k]][2])])
     const csv = [head, ...body].map(line => line.map(v => `"${String(v).replaceAll('"', '""')}"`).join(',')).join('\n')
     const url = URL.createObjectURL(new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8' }))
     const a = Object.assign(document.createElement('a'), { href: url, download: 'tinh-trang-khoa.csv' })
@@ -30,7 +30,7 @@ export default function Keys() {
       <SrTitle title="Khóa riêng" />
       {sources.mcp !== 'ok' && <InlineError title="Chưa đọc được tình trạng khóa" detail="Các ô hiện “Không kiểm được” khác với “Thiếu”." onRetry={retrySource} />}
       <div className="flex flex-wrap items-center gap-2">
-        <SearchInput label="Tìm cán bộ" placeholder="Tên hoặc tài khoản" value={q} onChange={e => setFilter('q', e.target.value)} className="w-full sm:w-64" />
+        <SearchInput label="Tìm cán bộ" placeholder="Tên trợ lý hoặc tài khoản" value={q} onChange={e => setFilter('q', e.target.value)} className="w-full sm:w-64" />
         <Select label="Agent" value={agent} onChange={e => setFilter('agent', e.target.value)}>
           <option value="">Mọi Agent</option>
           {agents.map(a => <option key={a.code} value={a.code}>{a.code}</option>)}
@@ -48,12 +48,12 @@ export default function Keys() {
                 <tr key={r.bot.key}>
                   <th scope="row" className="!text-left !font-normal !normal-case">
                     <button type="button" onClick={() => changeTab('assistant', { id: r.bot.key, sub: 'keys' })} className="card-link text-left">
-                      <span className="block text-[15px] font-medium text-ink">{r.bot.name}</span><span className="block text-[14px] text-muted">{r.bot.agent} · {r.bot.version}</span>
+                      <span className="block font-mono text-[14px] font-medium text-ink">{assistantName(r.bot)}</span><span className="block text-[14px] text-muted">{r.bot.agent} · {r.bot.version}</span>
                     </button>
                   </th>
                   {keys.map(k => <td key={k}><KeyState value={sources.mcp !== 'ok' ? 'unknown' : r.cells[k]} /></td>)}
                   <td className="dt-mobile">
-                    <MobileRow onOpen={() => changeTab('assistant', { id: r.bot.key, sub: 'keys' })} title={r.bot.name}
+                    <MobileRow onOpen={() => changeTab('assistant', { id: r.bot.key, sub: 'keys' })} title={assistantName(r.bot)}
                       aside={Object.values(r.cells).includes('missing') ? <KeyState value="missing" /> : Object.values(r.cells).includes('unknown') ? <KeyState value="unknown" /> : <KeyState value="have" />}
                       meta={`${Object.values(r.cells).filter(v => v === 'have').length} có · ${Object.values(r.cells).filter(v => v === 'missing').length} thiếu · ${r.bot.agent}`} />
                   </td>
