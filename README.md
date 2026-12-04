@@ -1,0 +1,97 @@
+# AOC Dashboard
+
+Prototype Dashboard quản lý trợ lý, dựng theo `DASHBOARD-DESIGN.md` 2.3 (phạm vi P1 + P2). React 18 + Mantine 8.3 (thư viện component chính) + Tailwind CSS v4 + Vite. Dữ liệu minh họa, chưa kết nối API; bước nào cần backend có nút “Mô phỏng” riêng, không tự báo thành công.
+
+Bố cục theo hướng nhìn của mẫu Grovia (video `víd/grovia.mp4` người dùng gửi ngày 04/12/2026): không sidebar, điều hướng dạng viên trên thanh trên, lưới bento với thẻ bo lớn. Theo lần review màu mới nhất: nền trung tính phẳng, thẻ trắng và cobalt cho hành động; bỏ gradient và thẻ tối lớn. Chỉ lấy hướng nhìn; không dùng mã nguồn hay tài nguyên của mẫu.
+
+```powershell
+npm install       # lần đầu
+npm run dev       # http://localhost:5173
+npm run build     # xuất ra dist/
+npm run preview   # xem bản build
+```
+
+## Điều hướng
+
+Thanh trên: **Giám sát · Agent · Trợ lý · Cấu hình & Upgrade**, và mục **Thêm** chứa Playground, MCP, Khóa riêng, HKD (người dùng chọn ngày 04/12/2026). Bốn tab giám sát (Tổng quan, Agent, Bộ nhớ dài hạn, Hoạt động) là tab trong trang Giám sát.
+
+| Màn | Route | Nội dung |
+|---|---|---|
+| D01–D04 Giám sát | `#/overview`, `#/agents`, `#/memory`, `#/activity` | Không có tiêu đề lớn (trùng mục điều hướng); thời điểm dữ liệu và nút làm mới nằm cùng hàng tab; thao tác mới trong Hoạt động được tô sáng ngắn khi bấm “Có N thao tác mới” |
+| A01 Danh sách Agent | `#/agent` | Chip trạng thái, bảng Agent, phân bố trợ lý theo phiên bản |
+| A02 Tạo Agent | `#/agent/new` | Trống hoặc nhân bản; kiểm mã `a-z0-9-`, trùng mã; lỗi đầu tiên nhận focus |
+| A03 Chi tiết Agent | `#/agent/<mã>` | Thông báo base image, chip phiên bản, tab Tổng quan / Cấu hình / Build / Trợ lý |
+| A04 Sửa Agent | `#/agent/<mã>/edit` | Persona (có xem trước), MCP & model, `openclaw.json` đồng bộ hai chiều, skills, danh sách thay đổi; Kiểm tra → Xem lại → Gửi build; mô phỏng xung đột 409; hỏi trước khi rời trang khi còn thay đổi |
+| A05 Build | `#/agent/<mã>/builds` | Tiến trình queued → running → built → ready (mô phỏng từng bước hoặc lỗi), lịch sử |
+| T01 Trợ lý | `#/assistants`, `#/assistant/<key>` | Danh sách chọn nhiều để Upgrade; chi tiết với tab Tổng quan / Trí nhớ / Khóa riêng / Hoạt động |
+| R01 Trí nhớ | `#/assistant/<key>/memory` | Xem, sửa, lịch sử, xóa có xác nhận, khôi phục; xung đột 409 giữ nội dung đang sửa; file quá 1 MB không mở |
+| T02 Onboard | `#/onboard` | Tìm cán bộ, kiểm đã có/đang chờ, chọn Agent/phiên bản, xem lại, gửi |
+| T03 Upgrade | `#/upgrade?agent=&version=`, `#/upgrade?mode=<lô>` | 3 bước: đích → chọn trợ lý (lọc không đổi tập đã chọn) → xem lại có xác nhận; theo dõi lô với kết quả từng trợ lý |
+| P01 Playground | `#/playground` | Sandbox theo phiên bản, đổi phiên bản có xác nhận, cảnh báo MCP thật, chat minh họa, sang Upgrade |
+| M01 MCP | `#/mcp` | Chỉ xem: kết quả probe, tool thay đổi, phạm vi ảnh hưởng theo phiên bản đang chạy |
+| K01 Khóa riêng | `#/keys` | Ma trận có/thiếu/không kiểm được, không hiện giá trị; xuất CSV cho quản trị viên |
+| H01 HKD | `#/hkd`, `#/hkd?mode=slots` | Pod và sổ chỗ; Upgrade pod có xác nhận số hộ online; gỡ hộ chỉ cho quản trị viên |
+
+Panel chi tiết dùng `&panel=<loại>:<id>`. Đổi trang và mở panel thêm mục lịch sử; bộ lọc thay mục hiện tại. Nút “Cài đặt” mở panel chế độ demo (trạng thái dữ liệu, vai trò) và trạng thái nguồn.
+
+## Cấu trúc `src/`
+
+| File | Vai trò |
+|---|---|
+| `data.js` | Fixture giám sát: 30 trợ lý, thao tác, lịch sử 24 giờ |
+| `fixtures.js` | Fixture Agent/phiên bản, MCP, khóa, HKD, trí nhớ, danh bạ cán bộ |
+| `store.jsx` | State qua Context, dữ liệu theo chế độ demo, route/lịch sử, panel, hành động mô phỏng, quyền theo vai trò |
+| `lib.js` | Nhãn trạng thái, vai trò, mức bộ nhớ, định dạng, tìm tiếng Việt |
+| `theme.js` | Theme Mantine: font, cỡ chữ, bo góc, màu trỏ về token CSS (`--color-*`) để vùng tối `.theme-dark` tự đổi màu |
+| `index.css` | Token màu (Trung tính · Cobalt), thứ tự layer Tailwind/Mantine, thẻ bấm được, bento, bảng hai tầng |
+| `components/` | `ui.jsx` (wrapper dùng chung trên Mantine), `Shell.jsx` (thanh trên, Thêm, tìm kiếm, tiêu đề trang), `DataTable.jsx`, `Panel.jsx` (Mantine Drawer) |
+| `screens/` | `Overview`, `Agents`, `Activity`, `AgentWs`, `AssistantWs`, `Upgrade`, `Playground`, `Mcp`, `Keys`, `Hkd` |
+
+## Quy ước
+
+- Bảng màu hiện hành: Trung tính · Cobalt, theo yêu cầu chỉnh web sau review màu ngày 04/12/2026. Thay Navy · Ice · Cobalt trong code và Than chì-Turquoise trong bản thiết kế trước.
+
+  | Vai trò | Màu | Ghi chú |
+  |---|---|---|
+  | Nền | `#F4F6F8` | Phẳng, không gradient |
+  | Bề mặt | `#FFFFFF` | Bảng, card, form, dropdown |
+  | Chữ | `#1F2937`, phụ `#526071` | Hạn chế mảng navy lớn |
+  | Hành động | `#1D4ED8`, hover `#1E40AF` | Chữ/icon trắng; cả Tạo Agent, Thêm trợ lý, Repair và Upgrade |
+  | Chọn / hover | `#EAF0FD` / `#EDF1F5` | Chọn chữ cobalt; hover trung tính giữ nguyên chữ |
+  | Dữ liệu | `#526277` | Vòng tỷ lệ và thanh đo mặc định; cobalt chỉ nhấn điểm hiện tại |
+
+  Cần xử lý dùng card trắng, cao theo nội dung. Lỗi đỏ, cảnh báo hổ phách; thao tác đang chạy trung tính kèm đồng hồ. Hover của nút lấy từ resolver Mantine, không có class ép nền `!important`; dòng bảng có hover/focus đồng bộ và màu riêng khi đã chọn.
+- Typography: Lexend (`@fontsource-variable/lexend`), có đủ dấu tiếng Việt, độ rộng chữ thoáng để dễ đọc. Thân 15px, line-height 1.6; chữ phụ tối thiểu 14px; không dùng weight 300. Mã, phiên bản, đường dẫn dùng monospace.
+- Component: Mantine 8.3.18, bản mới nhất còn hỗ trợ React 18 (Mantine 9 cần React 19, không tự nâng). Màn hình gọi wrapper trong `ui.jsx` (Button, IconButton, Chip, Select, Tabs, Meter…). Ô chọn dùng Mantine `Select` (danh sách tự vẽ, bo góc theo theme), không dùng menu gốc của hệ điều hành, không gọi Mantine rải rác. CSS Mantine nằm trong layer `mantine`, giữa preflight và utility của Tailwind.
+- Trạng thái và hành động: icon thay chữ khi nghĩa rõ, kể cả Repair (cờ lê, nền cobalt) và Tiến trình (đồng hồ); luôn có tên truy cập và tooltip. Trạng thái bất thường có màu + icon + chữ. Không badge, không số đếm cạnh tên tab, bộ lọc hay mục cấu hình.
+- Thẻ và dòng bấm được cả vùng: đích chính mang class `card-link`, `::after` phủ cả thẻ/dòng (guide card, stretched link); nút khác trong thẻ vẫn bấm riêng.
+- Thanh tiến độ (`Meter`, Mantine Progress): số liệu đặt ngoài thanh; phần đầy dùng slate (hoặc màu cảnh báo/lỗi), rãnh nhạt cùng sắc.
+- Chuyển động: một chế độ thống nhất theo `CLAUDE.md` (không nhánh reduced motion), chỉ animate transform/opacity. Chỉ báo đang chọn trượt ngang 260ms ở ba chỗ: nhóm bộ lọc (Mantine SegmentedControl, `Segments`), gạch chân tab (`SlideLine`: translate + scaleX, chạy hoàn toàn trên compositor) và nền viên của điều hướng trên cùng (Mantine FloatingIndicator). Chỉ báo đổi ngay khi bấm; phần nội dung vẽ lại trong `startTransition` để không chặn khung hình. Nội dung trang, tab và panel mới hiện lên 180ms (opacity + dịch 4px), không trượt ngang. Hàng cuộn ngang tự cuộn để mục đang chọn luôn trong vùng nhìn. `scrollbar-gutter: stable` giữ thanh trên không xê dịch. Panel là Drawer trượt từ phải.
+- Tiêu đề trang: trang danh sách trùng tên mục điều hướng (Giám sát, Agent, Trợ lý, Cấu hình & Upgrade, Playground, MCP, Khóa riêng, HKD) không lặp tiêu đề lớn, chỉ giữ h1 cho trình đọc màn hình; nút hành động chính nằm cùng hàng bộ lọc. Trang chi tiết và trang tạo/sửa giữ tiêu đề 28–32px.
+- Bo góc: thẻ và panel 24px, dòng bên trong 14px, nút/ô nhập/chip dạng viên.
+- Breakpoint: `md` 768, `lg` 1200. Bảng dưới 640px (container query) chuyển thành dòng hai tầng.
+- Tailwind chỉ quét `src/`.
+
+## Kiểm chứng đã chạy (04/12/2026, sau khi chuyển sang Mantine)
+
+Chrome headless trên bản build:
+
+- 22 route ở 1440, 768, 720 (tương đương zoom 200% trên 1440) và 375px: không lỗi console, không cuộn ngang toàn trang.
+- 36 kiểm tra luồng đạt: các luồng cũ (tab giám sát bằng chuột/phím, Back, mục Thêm và Esc, tạo Agent → build, hỏi trước khi rời editor, Upgrade lô, xung đột 409 trí nhớ, CSV khóa, Upgrade pod, vai trò Chỉ xem) cộng thêm: Repair là nút icon có tên, bấm vào thân thẻ Tỷ lệ hoạt động mở danh sách, bấm vào giữa dòng bảng mở panel, thanh trên không đổi kích thước giữa trang dài và ngắn, bộ lọc đứng yên khi đổi tab, không còn số đếm trong tab/bộ lọc.
+- Đo vị trí chỉ báo sau 30, 60, 120 và 320ms khi đổi bộ lọc, tab và mục điều hướng: chỉ báo đi qua các vị trí trung gian tới đích. Ở 375px, mục đang chọn của mọi hàng cuộn ngang nằm trong vùng nhìn.
+
+Chưa thử: Firefox, Safari, thiết bị cảm ứng thật, trình đọc màn hình thật, người dùng thật.
+
+## Kiểm chứng lần chỉnh màu và hover
+
+Chrome headless trên dev server, 04/12/2026:
+
+- 17 route ở 1440, 768, 720 và 375px, tổng 68 lượt: không lỗi JavaScript, không cuộn ngang toàn trang.
+- 11 kiểm tra tương tác đạt: hover nút Cài đặt, nút chính và Repair; hover dòng giữ màu lỗi; selected + hover; tìm kiếm và focus bàn phím; hover option Select; dấu đếm lỗi; đóng Repair bằng Escape; trạng thái lỗi/rỗng/loading; disabled không nhận hover như nút đang khả dụng.
+- Nhãn trạng thái Agent trên mobile xuống dòng, không bị cắt trong vùng trạng thái; chữ/icon ở các mẫu hover đã đo có tương phản tối thiểu 4.5:1. Đây là kiểm tra có phạm vi, không phải chứng nhận accessibility toàn ứng dụng.
+- Sửa thêm lỗi đóng hộp xác nhận Repair làm đọc `drawer.length` khi drawer đã đóng trong lúc transition.
+- `npm run build` thành công. Vite vẫn có cảnh báo chunk JS lớn hơn 500 KB; chưa chia bundle trong nhiệm vụ chỉnh màu.
+- Ảnh và kết quả: `.qa/color-review/`, script `.qa/color-check.cjs`. Chạy script với URL dev server, ví dụ `node .qa/color-check.cjs http://127.0.0.1:4174`.
+
+Chưa kiểm lại Firefox, Safari, thiết bị cảm ứng thật hoặc trình đọc màn hình thật trong lần chỉnh này. Dữ liệu và tác vụ vẫn là prototype minh họa.
+# DBAC
