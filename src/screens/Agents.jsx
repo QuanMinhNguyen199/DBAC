@@ -1,5 +1,5 @@
 import { useApp, runningEventFor } from '../store.jsx'
-import { BOT_STATUS, MEMORY_LEVELS, byName, cx, formatGib, includesText, memoryLevelOf, usedGib } from '../lib.js'
+import { BOT_STATUS, MEMORY_LEVELS, assistantName, byName, cx, formatGib, includesText, memoryLevelOf, usedGib } from '../lib.js'
 import { DataTable, IdentityCell, MobileRow } from '../components/DataTable.jsx'
 import { BotStatus, Button, Card, EmptyNote, Icon, IconButton, InlineError, MemoryLevel, MemoryMeter, Mono, SearchInput, Segments, Select } from '../components/ui.jsx'
 
@@ -15,7 +15,7 @@ export const SORTS = {
 
 export function useFilteredBots() {
   const { bots, q, agent, version } = useApp()
-  return bots.filter(b => includesText(`${b.name} ${b.account}`, q) && (!agent || b.agent === agent) && (!version || b.version === version))
+  return bots.filter(b => includesText(`${b.name} ${assistantName(b)} ${b.account}`, q) && (!agent || b.agent === agent) && (!version || b.version === version))
 }
 
 /** Thanh công cụ: tìm trong bảng, lọc Agent, sắp xếp; children là hành động thêm. */
@@ -111,7 +111,7 @@ export function AgentsScreen() {
           page={Number(page) || 1} pageSize={PAGE_SIZE} onPage={n => setFilter('page', String(n))} unit="trợ lý"
           empty={bots.length ? <NoMatch /> : <NoBots />}
           columns={[
-            { key: 'who', header: 'Trợ lý', className: 'w-[32%] max-w-0', cell: b => <IdentityCell title={b.name} sub={b.account} onOpen={() => openPanel('bot', b.key)} /> },
+            { key: 'who', header: 'Trợ lý · tài khoản', className: 'w-[32%] max-w-0', cell: b => <IdentityCell mono title={assistantName(b)} sub={b.account} onOpen={() => openPanel('bot', b.key)} /> },
             { key: 'status', header: 'Trạng thái', cell: b => (
               <span className="flex flex-col items-start gap-0.5">
                 <BotStatus status={b.status} />
@@ -123,7 +123,7 @@ export function AgentsScreen() {
             { key: 'action', header: <span className="sr-only">Việc cần làm</span>, num: true, cell: b => <NeededAction bot={b} /> },
           ]}
           mobile={b => (
-            <MobileRow onOpen={() => openPanel('bot', b.key)} title={b.name} aside={<BotStatus status={b.status} />}
+            <MobileRow onOpen={() => openPanel('bot', b.key)} title={assistantName(b)} aside={<BotStatus status={b.status} />}
               meta={`${b.account} · ${b.memory === null ? 'Bộ nhớ —' : `Bộ nhớ ${b.memory}%`} · ${b.agent} ${b.version}`} />
           )}
         />

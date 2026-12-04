@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useApp, agentOf, eventsFor, latestReady, readyVersions, runningEventFor, versionIn } from '../store.jsx'
 import { MEMORY_LIMIT, STAFF_DIRECTORY, keyStatus, mcpInfo } from '../fixtures.js'
-import { BOT_STATUS, cx, eventTime, formatGib, includesText, usedGib } from '../lib.js'
+import { BOT_STATUS, accountSlug, cx, eventTime, formatGib, includesText, usedGib } from '../lib.js'
 import { Checkbox } from '@mantine/core'
 import { PageTitle, SrTitle } from '../components/Shell.jsx'
 import { DataTable, IdentityCell, MobileRow } from '../components/DataTable.jsx'
@@ -123,7 +123,7 @@ export function AssistantDetail() {
 
 function AssistantOverview({ bot }) {
   const { agents, changeTab, sources, snapshot } = useApp()
-  const slug = bot.account.replace(/[^a-z0-9]+/gi, '-').toLowerCase()
+  const slug = accountSlug(bot)
   const v = versionIn(agentOf(agents, bot.agent), bot.version)
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-2">

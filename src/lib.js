@@ -32,6 +32,12 @@ export const formatGib = n => gibFormat.format(n)
 export const usedGib = bot => bot.memory * bot.capacityGib / 100
 
 export const includesText = (text, query) => text.toLocaleLowerCase('vi').includes(query.trim().toLocaleLowerCase('vi'))
+/** Mã tài khoản dùng trong tên tài nguyên K8s (vd. lmchau.ai → lmchau-ai). */
+export const accountSlug = bot => bot.account.replace(/[^a-z0-9]+/gi, '-').toLowerCase()
+/** Mã instance pod của bot (openclaw-agent-<tài khoản>-0), cùng công thức với “Thông tin kỹ thuật”. */
+export const podName = bot => `openclaw-agent-${accountSlug(bot)}-0`
+/** Tên bot hiển thị: trường `assistant` từ API nếu có, không thì mã instance pod. */
+export const assistantName = bot => bot.assistant ?? podName(bot)
 export const byName = (a, b) => a.name.localeCompare(b.name, 'vi')
 export const eventTime = e => e.day === 'yesterday' ? `Hôm qua ${e.time}` : e.time
 export const isRunning = e => e.status === 'pending'

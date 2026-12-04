@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useApp, agentOf, readyVersions, runningEventFor, versionIn } from '../store.jsx'
 import { mcpInfo } from '../fixtures.js'
 import { cx, eventTime, includesText } from '../lib.js'
@@ -13,9 +13,9 @@ import { PermissionNote } from './AgentWs.jsx'
  * API chỉ nhận image hợp lệ; không canary, không rollback tự động (AGENT phần 2).
  * ====================================================================== */
 
-const Step = ({ n, title, children, meta }) => (
-  <Card className="grid gap-4 p-6">
-    <div><h2 className="m-0 text-[18px] font-medium">{n}. {title}</h2>{meta && <p className="m-0 text-[14px] text-muted">{meta}</p>}</div>
+const Step = ({ n, title, children, meta, headingRef }) => (
+  <Card className="grid scroll-mt-6 gap-4 p-6">
+    <div><h2 ref={headingRef} tabIndex={headingRef ? -1 : undefined} className="m-0 text-[18px] font-medium outline-none">{n}. {title}</h2>{meta && <p className="m-0 text-[14px] text-muted">{meta}</p>}</div>
     {children}
   </Card>
 )
@@ -27,6 +27,10 @@ export default function Upgrade() {
   const [fromVersion, setFromVersion] = useState('')
   const [onlySelected, setOnlySelected] = useState(false)
   const [confirmed, setConfirmed] = useState(false)
+  const targetRef = useRef(null)
+  const reviewRef = useRef(null)
+  // Đưa người dùng tới bước cần làm tiếp: chưa có đích thì bước 1, có rồi thì bước 3 (xác nhận và Upgrade).
+  const goTo = ref => { ref.current?.closest('section')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); ref.current?.focus({ preventScroll: true }) }
   const target = { agent: agentParam, version: versionParam }
   const targetAgent = agentOf(agents, target.agent)
   const targetVersion = versionIn(targetAgent, target.version)
@@ -59,7 +63,7 @@ export default function Upgrade() {
           {recent.map(e => <Button key={e.id} size="sm" onClick={() => setFilter('mode', e.id)} className="gap-3">{eventTime(e)} · {batches[e.id].items.length} trợ lý<ResultStatus status={e.status} /></Button>)}
         </div>
       )}
-      <Step n={1} title="Chọn phiên bản đích">
+      <Step n={1} title="Chọn phiên bản đích" headingRef={targetRef}>
         {!harborOk && <InlineError title="Không tải được phiên bản từ Harbor" detail="Chưa chọn được đích. Lựa chọn trợ lý vẫn được giữ." />}
         <div className="flex flex-wrap gap-2">
           <Select label="Agent đích" value={target.agent} onChange={e => { const a = agentOf(agents, e.target.value); setFilter('agent', e.target.value); setFilter('version', readyVersions(a)[0]?.name ?? '') }}>
@@ -103,17 +107,26 @@ export default function Upgrade() {
             empty={<EmptyNote>Không có trợ lý phù hợp bộ lọc.</EmptyNote>}
             select={{ header: <span className="sr-only">Chọn</span>, label: b => `Chọn ${b.name}`, isSelected: b => selection.includes(b.key), toggle: (b, on) => setSelection(s => on ? [...new Set([...s, b.key])] : s.filter(k => k !== b.key)) }}
             columns={[
-              { key: 'who', header: 'Trợ lý', className: 'max-w-0 w-[34%]', cell: b => <IdentityCell title={b.name} sub={b.account} /> },
+              { key: 'who', header: 'Trợ lý', className: 'max-w-0 w-[34%]', cell: b => <IdentityCell title={b.name} sub={b.account} pressed={selection.includes(b.key)} label={`${selection.includes(b.key) ? 'Bỏ chọn' : 'Chọn'} ${b.name}`}
+                onOpen={() => setSelection(s => s.includes(b.key) ? s.filter(k => k !== b.key) : [...s, b.key])} /> },
               { key: 'cur', header: 'Hiện tại', cell: b => <span><Mono>{b.agent}</Mono> · {b.version}</span> },
               { key: 'st', header: 'Trạng thái', cell: b => <BotStatus status={b.status} /> },
               { key: 'note', header: 'Ghi chú', cell: b => target.version ? <span className="text-[14px] text-muted">{classify(b)[1]}</span> : null },
             ]}
-            mobile={b => <MobileRow title={b.name} aside={<Checkbox aria-label={`Chọn ${b.name}`} checked={selection.includes(b.key)} onChange={e => { const on = e.currentTarget.checked; setSelection(s => on ? [...s, b.key] : s.filter(k => k !== b.key)) }} />} meta={`${b.agent} · ${b.version}`} onOpen={() => setSelection(s => s.includes(b.key) ? s.filter(k => k !== b.key) : [...s, b.key])} />}
+            mobile={b => (
+              <label className="flex cursor-pointer items-center gap-3 px-4 py-3">
+                <Checkbox aria-label={`Chọn ${b.name}`} checked={selection.includes(b.key)} onChange={e => { const on = e.currentTarget.checked; setSelection(s => on ? [...new Set([...s, b.key])] : s.filter(k => k !== b.key)) }} />
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-[15px] font-semibold">{b.name}</span>
+                  <span className="block truncate text-[14px] text-muted">{b.agent} · {b.version}{target.version ? ` · ${classify(b)[1]}` : ''}</span>
+                </span>
+              </label>
+            )}
           />
         </div>
       </Step>
 
-      <Step n={3} title="Xem lại tác động">
+      <Step n={3} title="Xem lại và Upgrade" headingRef={reviewRef}>
         {!targetVersion || !selection.length ? <p className="m-0 text-[15px] text-muted">{!targetVersion ? 'Chọn phiên bản đích.' : 'Chọn ít nhất một trợ lý.'}</p> : (
           <>
             <div className="grid gap-3 sm:grid-cols-4">
@@ -138,6 +151,19 @@ export default function Upgrade() {
           </>
         )}
       </Step>
+
+      {selection.length > 0 && (
+        <div role="region" aria-label="Trợ lý đã chọn để Upgrade" className="motion-enter sticky bottom-4 z-20 flex flex-wrap items-center gap-3 rounded-panel border border-line bg-surface px-5 py-3 shadow-[0_16px_40px_-16px_rgb(6_13_32/0.35)]">
+          <span className="min-w-0 flex-1 text-[15px]">
+            <strong className="font-medium tabular-nums">{selection.length}</strong> trợ lý đã chọn
+            {targetVersion ? <> → <Mono>{target.agent}</Mono> {target.version}</> : <span className="text-muted"> · chưa chọn phiên bản đích</span>}
+          </span>
+          <Button size="sm" variant="ghost" onClick={() => setSelection([])}>Bỏ chọn</Button>
+          {targetVersion
+            ? <Button size="sm" variant="primary" onClick={() => goTo(reviewRef)}><Icon name="upgrade" />Xem lại và Upgrade</Button>
+            : <Button size="sm" variant="dark" onClick={() => goTo(targetRef)}>Chọn phiên bản đích</Button>}
+        </div>
+      )}
     </>
   )
 }

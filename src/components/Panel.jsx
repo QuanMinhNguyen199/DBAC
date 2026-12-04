@@ -3,7 +3,7 @@ import { Drawer } from '@mantine/core'
 import { useMediaQuery } from '@mantine/hooks'
 import { ONBOARD_STEPS } from '../data.js'
 import { useApp, runningEventFor, eventsFor } from '../store.jsx'
-import { BOT_STATUS, MEMORY_LEVELS, ROLES, cx, eventTime, formatGib, memoryLevelOf, usedGib } from '../lib.js'
+import { BOT_STATUS, MEMORY_LEVELS, ROLES, accountSlug, cx, eventTime, formatGib, memoryLevelOf, usedGib } from '../lib.js'
 import { eventNote } from '../screens/Activity.jsx'
 import { DemoControls, systemComponents } from './Shell.jsx'
 import { McpDetail } from '../screens/Mcp.jsx'
@@ -81,7 +81,7 @@ function BotView({ id }) {
   const bot = bots.find(b => b.key === id) ?? fleet.find(b => b.key === id)
   if (!bot) return <Head title="Không tìm thấy trợ lý" sub="Trợ lý này không có trong dữ liệu hiện tại." />
   const running = runningEventFor(events, bot.key)
-  const slug = bot.account.replace(/[^a-z0-9]+/gi, '-').toLowerCase()
+  const slug = accountSlug(bot)
   const level = memoryLevelOf(bot.memory)
 
   return (

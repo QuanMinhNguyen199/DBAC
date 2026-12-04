@@ -128,7 +128,7 @@ function HourlyCard() {
   return (
     <Card aria-labelledby="hourly-title" clickable className="area-hourly flex flex-col">
       <CardHeader id="hourly-title" title="Agent hoạt động, 24 giờ">
-        <ArrowLink label="Mở tab Agent" onClick={() => changeTab('agents')} />
+        <ArrowLink label="Mở danh sách tài khoản" onClick={() => changeTab('agents')} />
       </CardHeader>
       {loading ? <div className="flex-1 px-6 pb-6"><Skeleton className="h-[200px] w-full rounded-inner" /></div>
         : sources.metrics !== 'ok' ? (

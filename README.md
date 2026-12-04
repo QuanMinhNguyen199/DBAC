@@ -1,8 +1,11 @@
 # AOC Dashboard
 
-Prototype Dashboard quản lý trợ lý, dựng theo `DASHBOARD-DESIGN.md` 2.3 (phạm vi P1 + P2). React 18 + Mantine 8.3 (thư viện component chính) + Tailwind CSS v4 + Vite. Dữ liệu minh họa, chưa kết nối API; bước nào cần backend có nút “Mô phỏng” riêng, không tự báo thành công.
+**Bản chạy thử (GitHub Pages):** https://quanminhnguyen199.github.io/DBAC/
+Repo: https://github.com/QuanMinhNguyen199/DBAC · tự deploy mỗi lần push lên `main` (workflow `.github/workflows/deploy.yml`, xem tiến trình ở tab Actions). Link mở thẳng một màn, ví dụ https://quanminhnguyen199.github.io/DBAC/#/agents
 
-Bố cục theo hướng nhìn của mẫu Grovia (video `víd/grovia.mp4` người dùng gửi ngày 04/12/2026): không sidebar, điều hướng dạng viên trên thanh trên, lưới bento với thẻ bo lớn. Theo lần review màu mới nhất: nền trung tính phẳng, thẻ trắng và cobalt cho hành động; bỏ gradient và thẻ tối lớn. Chỉ lấy hướng nhìn; không dùng mã nguồn hay tài nguyên của mẫu.
+Prototype Dashboard quản lý trợ lý, dựng theo `DASHBOARD-DESIGN.md` 2.4 (phạm vi P1 + P2). React 18 + Mantine 8.3 (thư viện component chính) + Tailwind CSS v4 + Vite. Dữ liệu minh họa, chưa kết nối API; bước nào cần backend có nút “Mô phỏng” riêng, không tự báo thành công.
+
+Bố cục theo hướng nhìn của mẫu Grovia (video `víd/grovia.mp4` người dùng gửi ngày 04/12/2026): không sidebar, điều hướng dạng viên trên thanh trên, lưới bento với thẻ bo lớn. Theo lần review màu mới nhất: phương án A 60% trắng, 30% xanh trời rất nhạt, 10% cobalt cho hành động; bỏ gradient và thẻ tối lớn. Chỉ lấy hướng nhìn; không dùng mã nguồn hay tài nguyên của mẫu.
 
 ```powershell
 npm install       # lần đầu
@@ -17,7 +20,7 @@ Thanh trên: **Giám sát · Agent · Trợ lý · Cấu hình & Upgrade**, và 
 
 | Màn | Route | Nội dung |
 |---|---|---|
-| D01–D04 Giám sát | `#/overview`, `#/agents`, `#/memory`, `#/activity` | Không có tiêu đề lớn (trùng mục điều hướng); thời điểm dữ liệu và nút làm mới nằm cùng hàng tab; thao tác mới trong Hoạt động được tô sáng ngắn khi bấm “Có N thao tác mới” |
+| D01–D04 Giám sát | `#/overview`, `#/agents` (tab Tài khoản: dòng chính là mã instance pod của bot, vd. `openclaw-agent-vnoo-han-0`; dòng phụ là tài khoản liên kết; API trả trường `assistant` thì dùng tên đó), `#/memory`, `#/activity` | Không có tiêu đề lớn (trùng mục điều hướng); thời điểm dữ liệu và nút làm mới nằm cùng hàng tab; thao tác mới trong Hoạt động được tô sáng ngắn khi bấm “Có N thao tác mới” |
 | A01 Danh sách Agent | `#/agent` | Chip trạng thái, bảng Agent, phân bố trợ lý theo phiên bản |
 | A02 Tạo Agent | `#/agent/new` | Trống hoặc nhân bản; kiểm mã `a-z0-9-`, trùng mã; lỗi đầu tiên nhận focus |
 | A03 Chi tiết Agent | `#/agent/<mã>` | Thông báo base image, chip phiên bản, tab Tổng quan / Cấu hình / Build / Trợ lý |
@@ -26,7 +29,7 @@ Thanh trên: **Giám sát · Agent · Trợ lý · Cấu hình & Upgrade**, và 
 | T01 Trợ lý | `#/assistants`, `#/assistant/<key>` | Danh sách chọn nhiều để Upgrade; chi tiết với tab Tổng quan / Trí nhớ / Khóa riêng / Hoạt động |
 | R01 Trí nhớ | `#/assistant/<key>/memory` | Xem, sửa, lịch sử, xóa có xác nhận, khôi phục; xung đột 409 giữ nội dung đang sửa; file quá 1 MB không mở |
 | T02 Onboard | `#/onboard` | Tìm cán bộ, kiểm đã có/đang chờ, chọn Agent/phiên bản, xem lại, gửi |
-| T03 Upgrade | `#/upgrade?agent=&version=`, `#/upgrade?mode=<lô>` | 3 bước: đích → chọn trợ lý (lọc không đổi tập đã chọn) → xem lại có xác nhận; theo dõi lô với kết quả từng trợ lý |
+| T03 Upgrade | `#/upgrade?agent=&version=`, `#/upgrade?mode=<lô>` | 3 bước: đích → chọn trợ lý (bấm cả dòng để chọn; lọc không đổi tập đã chọn) → xem lại có xác nhận. Khi đã chọn, thanh dính đáy màn hình hiện số trợ lý, đích và nút “Xem lại và Upgrade” (chưa có đích thì “Chọn phiên bản đích”). Theo dõi lô với kết quả từng trợ lý |
 | P01 Playground | `#/playground` | Sandbox theo phiên bản, đổi phiên bản có xác nhận, cảnh báo MCP thật, chat minh họa, sang Upgrade |
 | M01 MCP | `#/mcp` | Chỉ xem: kết quả probe, tool thay đổi, phạm vi ảnh hưởng theo phiên bản đang chạy |
 | K01 Khóa riêng | `#/keys` | Ma trận có/thiếu/không kiểm được, không hiện giá trị; xuất CSV cho quản trị viên |
@@ -43,24 +46,24 @@ Panel chi tiết dùng `&panel=<loại>:<id>`. Đổi trang và mở panel thêm
 | `store.jsx` | State qua Context, dữ liệu theo chế độ demo, route/lịch sử, panel, hành động mô phỏng, quyền theo vai trò |
 | `lib.js` | Nhãn trạng thái, vai trò, mức bộ nhớ, định dạng, tìm tiếng Việt |
 | `theme.js` | Theme Mantine: font, cỡ chữ, bo góc, màu trỏ về token CSS (`--color-*`) để vùng tối `.theme-dark` tự đổi màu |
-| `index.css` | Token màu (Trung tính · Cobalt), thứ tự layer Tailwind/Mantine, thẻ bấm được, bento, bảng hai tầng |
+| `index.css` | Token màu (Trắng · Xanh trời · Cobalt), thứ tự layer Tailwind/Mantine, thẻ bấm được, bento, bảng hai tầng |
 | `components/` | `ui.jsx` (wrapper dùng chung trên Mantine), `Shell.jsx` (thanh trên, Thêm, tìm kiếm, tiêu đề trang), `DataTable.jsx`, `Panel.jsx` (Mantine Drawer) |
 | `screens/` | `Overview`, `Agents`, `Activity`, `AgentWs`, `AssistantWs`, `Upgrade`, `Playground`, `Mcp`, `Keys`, `Hkd` |
 
 ## Quy ước
 
-- Bảng màu hiện hành: Trung tính · Cobalt, theo yêu cầu chỉnh web sau review màu ngày 04/12/2026. Thay Navy · Ice · Cobalt trong code và Than chì-Turquoise trong bản thiết kế trước.
+- Bảng màu hiện hành: phương án A Trắng · Xanh trời · Cobalt, áp dụng 60/30/10 theo yêu cầu mới nhất. Trắng cho vùng làm việc chính, xanh rất nhạt cho canvas/vùng phụ và cobalt cho hành động; tỷ lệ là định hướng thị giác, không phải đo pixel trên từng màn.
 
   | Vai trò | Màu | Ghi chú |
   |---|---|---|
-  | Nền | `#F4F6F8` | Phẳng, không gradient |
-  | Bề mặt | `#FFFFFF` | Bảng, card, form, dropdown |
+  | 30% nền phụ | `#F3F7FF` | Xanh trời rất nhạt, phẳng, không gradient |
+  | 60% bề mặt | `#FFFFFF` | Bảng, card, form, dropdown và điều hướng |
   | Chữ | `#1F2937`, phụ `#526071` | Hạn chế mảng navy lớn |
-  | Hành động | `#1D4ED8`, hover `#1E40AF` | Chữ/icon trắng; cả Tạo Agent, Thêm trợ lý, Repair và Upgrade |
-  | Chọn / hover | `#EAF0FD` / `#EDF1F5` | Chọn chữ cobalt; hover trung tính giữ nguyên chữ |
+  | 10% hành động | `#1D4ED8`, hover `#1E40AF` | Chữ/icon trắng; cả Tạo Agent, Thêm trợ lý, Repair và Upgrade |
+  | Chọn / hover | `#EAF0FD` / `#EDF3FC` | Chọn chữ cobalt và gạch chân; hover giữ nguyên chữ |
   | Dữ liệu | `#526277` | Vòng tỷ lệ và thanh đo mặc định; cobalt chỉ nhấn điểm hiện tại |
 
-  Cần xử lý dùng card trắng, cao theo nội dung. Lỗi đỏ, cảnh báo hổ phách; thao tác đang chạy trung tính kèm đồng hồ. Hover của nút lấy từ resolver Mantine, không có class ép nền `!important`; dòng bảng có hover/focus đồng bộ và màu riêng khi đã chọn.
+  Viền ô nhập/checkbox `#7B8798` đạt 3.65:1 trên trắng, không dùng viền card mờ thay cho ranh giới control. Cần xử lý dùng card trắng, cao theo nội dung. Lỗi đỏ, cảnh báo hổ phách; thao tác đang chạy trung tính kèm đồng hồ. Hover của nút lấy từ resolver Mantine, không có class ép nền `!important`; dòng bảng có hover/focus đồng bộ và màu riêng khi đã chọn.
 - Typography: Lexend (`@fontsource-variable/lexend`), có đủ dấu tiếng Việt, độ rộng chữ thoáng để dễ đọc. Thân 15px, line-height 1.6; chữ phụ tối thiểu 14px; không dùng weight 300. Mã, phiên bản, đường dẫn dùng monospace.
 - Component: Mantine 8.3.18, bản mới nhất còn hỗ trợ React 18 (Mantine 9 cần React 19, không tự nâng). Màn hình gọi wrapper trong `ui.jsx` (Button, IconButton, Chip, Select, Tabs, Meter…). Ô chọn dùng Mantine `Select` (danh sách tự vẽ, bo góc theo theme), không dùng menu gốc của hệ điều hành, không gọi Mantine rải rác. CSS Mantine nằm trong layer `mantine`, giữa preflight và utility của Tailwind.
 - Trạng thái và hành động: icon thay chữ khi nghĩa rõ, kể cả Repair (cờ lê, nền cobalt) và Tiến trình (đồng hồ); luôn có tên truy cập và tooltip. Trạng thái bất thường có màu + icon + chữ. Không badge, không số đếm cạnh tên tab, bộ lọc hay mục cấu hình.
@@ -95,3 +98,14 @@ Chrome headless trên dev server, 04/12/2026:
 
 Chưa kiểm lại Firefox, Safari, thiết bị cảm ứng thật hoặc trình đọc màn hình thật trong lần chỉnh này. Dữ liệu và tác vụ vẫn là prototype minh họa.
 # DBAC
+
+## Kiểm chứng phương án A 60/30/10
+
+Bản hiện hành theo `DASHBOARD-DESIGN.md` 2.4, kiểm trên Chrome headless ngày 04/12/2026:
+
+- 68 lượt qua 17 route ở 1440, 768, 720 và 375px: không lỗi JavaScript, không cuộn ngang toàn trang.
+- 14 kiểm tra đạt, gồm các kiểm hover/focus trước đó, màu phương án A, viền ô nhập/checkbox và dấu hiệu chọn khi mô phỏng Windows High Contrast.
+- Đo trên màu hiện hành: chữ phụ trên pastel 5.98:1; chữ trắng trên nút chính 6.70:1, khi hover 8.72:1; chữ chọn 5.87:1; viền control trên trắng 3.65:1; focus trên pastel 6.24:1.
+- `npm run build` thành công. Báo cáo và ảnh hiện hành ở `.qa/color-review/`; đây là kiểm chứng có phạm vi, không xác nhận toàn ứng dụng đạt WCAG hoặc tỷ lệ pixel đúng 60/30/10.
+
+Chưa kiểm lại Firefox/Safari hoặc thiết bị hỗ trợ thật. BA vẫn giữ mức tổng quan nghiệp vụ và dẫn tới thiết kế cho quyết định giao diện.

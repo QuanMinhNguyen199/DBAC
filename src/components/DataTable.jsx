@@ -52,10 +52,10 @@ export function DataTable({ label, columns, rows, rowKey, rowClass, mobile, load
 }
 
 /** Ô định danh hai dòng: tên và tài khoản. Có onOpen thì là đích chính của dòng: bấm cả dòng để mở. */
-export function IdentityCell({ title, sub, onOpen }) {
+export function IdentityCell({ title, sub, onOpen, mono, pressed, label }) {
   return (
-    <button type="button" onClick={onOpen} className={cx('group block max-w-full text-left', onOpen && 'card-link')}>
-      <span className="block truncate text-[15px] font-semibold text-ink">{title}</span>
+    <button type="button" onClick={onOpen} aria-pressed={pressed} aria-label={label} className={cx('group block max-w-full text-left', onOpen && 'card-link')}>
+      <span className={cx('block truncate font-semibold text-ink', mono ? 'font-mono text-[14px]' : 'text-[15px]')} title={mono ? title : undefined}>{title}</span>
       {sub && <span className="block truncate text-[14px] text-muted">{sub}</span>}
     </button>
   )

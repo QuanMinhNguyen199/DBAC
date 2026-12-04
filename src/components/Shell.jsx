@@ -68,7 +68,7 @@ function GlobalSearch({ inputRef }) {
             onChange={e => { setQuery(e.currentTarget.value); combobox.openDropdown() }}
             onFocus={() => combobox.openDropdown()} onBlur={() => combobox.closeDropdown()}
             onKeyDown={e => { if (e.key === 'Escape' && !combobox.dropdownOpened) setQuery('') }}
-            classNames={{ input: '!bg-surface/85' }} />
+            classNames={{ input: 'bg-surface' }} />
         </Combobox.Target>
         <Combobox.Dropdown hidden={!query.trim()} className="p-1.5">
           <Combobox.Options aria-label="Trợ lý phù hợp">
@@ -144,7 +144,7 @@ function NavBar() {
   const currentId = pending ? optimistic : routeId
   const scroller = useKeepInView('[aria-current="page"], [data-current]', [currentId])
   return (
-    <nav aria-label="Điều hướng chính" className="order-last flex w-full min-w-0 items-center rounded-control bg-surface/85 p-1 shadow-[inset_0_0_0_1px_var(--color-line)] lg:order-none lg:ml-auto lg:w-auto">
+    <nav aria-label="Điều hướng chính" className="order-last flex w-full min-w-0 items-center rounded-control bg-surface p-1 shadow-[inset_0_0_0_1px_var(--color-line)] lg:order-none lg:ml-auto lg:w-auto">
       <div ref={scroller} className="tabs-scroll min-w-0 flex-1">
         <div ref={setParent} className="relative flex w-max items-center gap-1">
           <ul className="m-0 flex list-none gap-1 p-0">
@@ -248,7 +248,7 @@ export function MonitorLayout({ children }) {
       <Tabs label="Giám sát" value={tab} onChange={id => changeTab(id)} panelTop={toolbar} asideInline
         aside={<div className="flex items-center gap-1 text-[14px] text-muted"><Freshness /></div>} tabs={[
         { id: 'overview', label: 'Tổng quan' },
-        { id: 'agents', label: 'Agent' },
+        { id: 'agents', label: 'Tài khoản' },
         { id: 'memory', label: 'Bộ nhớ dài hạn' },
         { id: 'activity', label: 'Hoạt động' },
       ]}>{children}</Tabs>

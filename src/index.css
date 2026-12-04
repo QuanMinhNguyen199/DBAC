@@ -5,9 +5,9 @@
 @import "@fontsource-variable/lexend/wght.css";
 
 /*
- * Nền trung tính, bề mặt trắng và cobalt cho hành động/lựa chọn.
+ * Phương án A: 60% trắng, 30% xanh trời rất nhạt, 10% cobalt.
  * Dữ liệu biểu đồ dùng slate riêng; màu lỗi/cảnh báo chỉ dành cho trạng thái.
- * Giữ điều hướng trên cùng và cấu trúc ứng dụng; không ép tỷ lệ mảng tối 60/30/10.
+ * Tỷ lệ là định hướng diện tích thị giác, không thêm mảng tối hoặc màu trang trí để đủ phần trăm.
  */
 @theme {
   --breakpoint-*: initial;
@@ -16,13 +16,13 @@
   --breakpoint-lg: 75rem;  /* 1200: điều hướng trên cùng nằm một hàng */
   --breakpoint-xl: 90rem;  /* 1440 */
 
-  --color-ground: #f4f6f8;
+  --color-ground: #f3f7ff;
   --color-surface: #ffffff;
-  --color-hover: #edf1f5;
+  --color-hover: #edf3fc;
   --color-active: #eaf0fd;
   --color-active-hover: #dce7fc;
-  --color-line: #dde3eb;
-  --color-rule: #e9edf2;
+  --color-line: #d7e2f4;
+  --color-rule: #e8eef8;
   --color-control: #7b8798;
   --color-ink: #1f2937;
   --color-muted: #526071;
@@ -271,12 +271,12 @@ details.motion-details[open]::details-content { block-size: auto; }
 .seg-control::before { display: none; }
 /* Mọi mục cùng độ đậm: đổi độ đậm khi chọn làm mục rộng ra và các mục bên cạnh xê dịch. */
 .seg-label { height: 34px; display: flex; align-items: center; justify-content: center; padding-inline: 16px; font-size: 14px; font-weight: 500; color: var(--color-ink) !important; white-space: nowrap; transition: color var(--dur-fast) var(--ease-out); }
-.seg-label[data-active] { color: var(--color-accent) !important; }
+.seg-label[data-active] { color: var(--color-accent) !important; } /* mục đang chọn: nền + màu chữ, không gạch chân */
 .seg-label:not([data-active]):hover { background: var(--color-hover); border-radius: var(--radius-control); }
 
 /* Điều hướng trên cùng: nền đậm trượt sang mục đang mở. */
 .nav-indicator { will-change: transform, width; background: var(--color-active); border-radius: var(--radius-control); transition-timing-function: var(--ease-out); }
-.nav-link[aria-current="page"], .nav-link[data-current] { color: var(--color-accent); font-weight: 500; }
+.nav-link[aria-current="page"], .nav-link[data-current] { color: var(--color-accent); } /* không gạch chân, không đổi độ đậm (tránh xê dịch) */
 
 /* Danh sách của ô chọn: bo góc, đổ bóng nhẹ, mục đang chọn có dấu tích (không nền xanh của hệ điều hành). */
 .select-dropdown { padding: 6px; border: 1px solid var(--color-line); min-width: 180px; max-width: calc(100vw - 32px); }
@@ -300,15 +300,48 @@ details.motion-details[open]::details-content { block-size: auto; }
   .dt tbody tr:focus-within > :is(td, th):not(.dt-mobile) { background: var(--color-hover); }
   .dt tbody tr:has(input:checked) > :is(td, th):not(.dt-mobile) { background: var(--color-active); }
   .dt tbody tr:has(input:checked):hover > :is(td, th):not(.dt-mobile) { background: var(--color-active-hover); }
+  /* Dòng có nền (hover, focus, đã chọn): bo đều hai đầu như dòng hover, ẩn đường kẻ quanh dòng. */
+  .dt tbody tr:is(:focus-within, :has(input:checked)) > :is(td, th) { border-bottom-color: transparent; }
+  .dt tbody tr:has(+ tr:is(:hover, :focus-within, :has(input:checked))) > :is(td, th) { border-bottom-color: transparent; }
+  .dt tbody tr:is(:focus-within, :has(input:checked)) > :is(td, th):first-child { border-radius: var(--radius-inner) 0 0 var(--radius-inner); }
+  .dt tbody tr:is(:focus-within, :has(input:checked)) > :is(td, th):is(:has(+ .dt-mobile), :last-child:not(.dt-mobile)) { border-radius: 0 var(--radius-inner) var(--radius-inner) 0; }
+  /* Hai dòng đã chọn liền nhau: tách bằng khe 2px để mỗi dòng vẫn là một khối bo tròn. */
+  .dt tbody tr:has(input:checked) + tr:has(input:checked) > :is(td, th):not(.dt-mobile) { box-shadow: inset 0 2px 0 var(--color-surface); }
   .dt tbody tr:hover > .dt-mobile, .dt tbody tr:focus-within > .dt-mobile { background: var(--color-hover); }
+  .dt tbody tr:has(input:checked) > .dt-mobile { background: var(--color-active); }
 }
 
 /* Input giữ màu chữ khi hover; trạng thái lỗi và focus có ưu tiên riêng. */
 .mantine-Input-input { transition: border-color var(--dur-fast) var(--ease-out), background-color var(--dur-fast) var(--ease-out); }
+.mantine-Input-input:not(:disabled):not([data-disabled]):not([data-error]) { border-color: var(--color-control); }
+.mantine-Checkbox-input:not(:checked):not(:disabled) { border-color: var(--color-control); }
+.mantine-Switch-track:not([data-checked]):not([data-disabled]) { background: var(--color-control); border-color: var(--color-control); }
 @media (hover: hover) {
-  .mantine-Input-input:not(:disabled):not([data-disabled]):not([data-error]):hover { border-color: var(--color-control); }
+  .mantine-Input-input:not(:disabled):not([data-disabled]):not([data-error]):hover { border-color: var(--color-data); }
 }
 .mantine-Input-input:not(:disabled):not([data-disabled]):not([data-error]):focus { border-color: var(--color-focus); }
 .mantine-Input-input:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
 .mantine-Button-root, .mantine-ActionIcon-root { transition: background-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out); }
 .mobile-row-status > span { max-width: 100%; white-space: normal; }
+
+/* Giữ ranh giới và trạng thái khi Windows High Contrast thay bảng màu tác giả. */
+@media (forced-colors: active) {
+  :root, .theme-dark {
+    --color-ground: Canvas;
+    --color-surface: Canvas;
+    --color-ink: CanvasText;
+    --color-muted: CanvasText;
+    --color-data: CanvasText;
+    --color-line: ButtonText;
+    --color-rule: CanvasText;
+    --color-control: ButtonText;
+    --color-focus: Highlight;
+    --color-hover: Canvas;
+    --color-active: Canvas;
+    --color-active-hover: Canvas;
+    --color-accent: LinkText;
+    --color-action: ButtonText;
+    --color-action-hover: ButtonText;
+    --color-on-action: ButtonFace;
+  }
+}
