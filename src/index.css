@@ -1,0 +1,314 @@
+/* Thứ tự layer: preflight của Tailwind (base) < Mantine < component/utility của AOC, để class Tailwind ghi đè Mantine. */
+@layer theme, base, mantine, components, utilities;
+@import "tailwindcss" source("."); /* chỉ quét class trong src/, bỏ qua tài liệu ở thư mục gốc */
+@import "@mantine/core/styles.layer.css";
+@import "@fontsource-variable/lexend/wght.css";
+
+/*
+ * Nền trung tính, bề mặt trắng và cobalt cho hành động/lựa chọn.
+ * Dữ liệu biểu đồ dùng slate riêng; màu lỗi/cảnh báo chỉ dành cho trạng thái.
+ * Giữ điều hướng trên cùng và cấu trúc ứng dụng; không ép tỷ lệ mảng tối 60/30/10.
+ */
+@theme {
+  --breakpoint-*: initial;
+  --breakpoint-sm: 40rem;  /* 640 */
+  --breakpoint-md: 48rem;  /* 768: từ đây là tablet */
+  --breakpoint-lg: 75rem;  /* 1200: điều hướng trên cùng nằm một hàng */
+  --breakpoint-xl: 90rem;  /* 1440 */
+
+  --color-ground: #f4f6f8;
+  --color-surface: #ffffff;
+  --color-hover: #edf1f5;
+  --color-active: #eaf0fd;
+  --color-active-hover: #dce7fc;
+  --color-line: #dde3eb;
+  --color-rule: #e9edf2;
+  --color-control: #7b8798;
+  --color-ink: #1f2937;
+  --color-muted: #526071;
+  --color-data: #526277;
+  --color-accent: #1d4ed8;
+  --color-accent-hover: #1e40af;
+  --color-on-accent: #ffffff;
+  --color-action: #1d4ed8;
+  --color-action-hover: #1e40af;
+  --color-on-action: #ffffff;
+  --color-focus: #1d4ed8;
+
+  --color-pos: #166534;      --color-pos-bg: #ecfdf3;
+  --color-neg: #b42318;      --color-neg-bg: #fef3f2;    --color-neg-line: #f0b4ae;
+  --color-warn: #92400e;     --color-warn-bg: #fffbeb;   --color-warn-line: #e5c58d;
+  --color-run: #526071;      --color-run-bg: #edf1f5;
+  --color-idle: #526071;     --color-idle-bg: #edf1f5;
+
+  /* Lexend: thiết kế cho đọc dễ (x-height lớn, khoảng chữ thoáng), đủ dấu tiếng Việt, vẫn hình học như hướng Grovia. */
+  --font-sans: 'Lexend Variable', 'Segoe UI', system-ui, sans-serif;
+  --font-mono: ui-monospace, 'Cascadia Mono', Consolas, monospace;
+
+  --radius-panel: 24px;    /* thẻ, panel */
+  --radius-inner: 14px;    /* dòng, ô bên trong thẻ */
+  --radius-control: 9999px; /* nút, ô nhập, chip, điều hướng: dạng viên */
+
+  /* Chuyển động: một đường cong, ba thời lượng. Không bounce/overshoot. */
+  --ease-out: cubic-bezier(.22, 1, .36, 1);
+  --dur-fast: 140ms;   /* hover, nhấn, đổi màu */
+  --dur-base: 200ms;   /* menu, panel, toast */
+  --dur-slow: 320ms;   /* thay đổi giá trị biểu đồ */
+  --dur-enter: 180ms;  /* nội dung trang/tab mới hiện lên */
+  --dur-slide: 260ms;  /* chỉ báo đang chọn trượt ngang */
+}
+
+@layer base {
+  html { font-synthesis: none; -webkit-text-size-adjust: 100%; color-scheme: light; }
+  button, a, input, select, summary { touch-action: manipulation; }
+  button { cursor: pointer; }
+  button:disabled { cursor: not-allowed; }
+  :is(button, a, select, input, textarea, summary, [tabindex]):focus-visible {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 2px;
+  }
+  ::selection { background: var(--color-active-hover); color: var(--color-ink); }
+  input::placeholder { color: var(--color-muted); opacity: 1; }
+  table { font-variant-numeric: tabular-nums; }
+}
+
+/* Ngoài layer để thắng global style của Mantine (body nền trắng). */
+html {
+  /* Giữ chỗ thanh cuộn: trang ngắn/dài không làm thanh trên và bộ lọc nhảy ngang khi đổi mục. */
+  scrollbar-gutter: stable;
+}
+body {
+  margin: 0;
+  font-family: var(--font-sans);
+  font-size-adjust: from-font; /* fallback Segoe UI giữ cùng chiều cao chữ khi font chưa tải */
+  font-size: 15px;
+  line-height: 1.6; /* đủ chỗ cho dấu tiếng Việt */
+  letter-spacing: -0.005em;
+  color: var(--color-ink);
+  background: var(--color-ground);
+}
+
+/* Biến Mantine trỏ về token; khai báo lại trong `.theme-dark` để component Mantine trong vùng tối tự đổi màu. */
+:root:root[data-mantine-color-scheme], .theme-dark {
+  --mantine-color-body: var(--color-surface);
+  --mantine-color-text: var(--color-ink);
+  --mantine-color-dimmed: var(--color-muted);
+  --mantine-color-placeholder: var(--color-muted);
+  --mantine-color-default: var(--color-surface);
+  --mantine-color-default-hover: var(--color-hover);
+  --mantine-color-default-color: var(--color-ink);
+  --mantine-color-default-border: var(--color-line);
+  --mantine-color-anchor: var(--color-accent);
+  --mantine-color-error: var(--color-neg);
+  --mantine-primary-color-filled: var(--color-accent);
+  --mantine-color-accent-filled: var(--color-accent);
+  --mantine-color-accent-filled-hover: var(--color-accent-hover);
+  --mantine-color-accent-light: var(--color-active);
+  --mantine-color-accent-light-hover: var(--color-active-hover);
+  --mantine-color-accent-light-color: var(--color-accent);
+}
+
+/* Chỉ dùng vùng tối cho thành phần nhỏ như avatar/toast và tin nhắn người dùng. */
+.theme-dark {
+  color-scheme: dark;
+  color: var(--color-ink);
+  --color-ground: #1f2937;
+  --color-surface: #273446;
+  --color-hover: #334155;
+  --color-active: #344763;
+  --color-active-hover: #3e5577;
+  --color-line: #46566c;
+  --color-rule: #37465a;
+  --color-control: #7889a0;
+  --color-ink: #f4f6f8;
+  --color-muted: #b9c5d5;
+  --color-data: #b9c5d5;
+  --color-accent: #b5ccff;
+  --color-accent-hover: #d3e0ff;
+  --color-on-accent: #1f2937;
+  --color-pos: #7fd8a8;      --color-pos-bg: #243c33;
+  --color-neg: #ffb4ab;      --color-neg-bg: #432d30;    --color-neg-line: #87534f;
+  --color-warn: #f5ce8b;     --color-warn-bg: #433a2b;   --color-warn-line: #887147;
+  --color-run: #b9c5d5;      --color-run-bg: #334155;
+  --color-action: #b5ccff;   --color-action-hover: #d3e0ff;   --color-on-action: #1f2937;
+  --color-focus: #b5ccff;
+  --color-idle: #b9c5d5;     --color-idle-bg: #334155;
+}
+.theme-dark ::selection { background: #46566c; color: #ffffff; }
+
+/* ---------- Bảng: dưới 640px chiều rộng vùng chứa, mỗi dòng thành một ô hai tầng ---------- */
+@layer components {
+  .dt-wrap { container-type: inline-size; overflow-x: auto; }
+  /* Kiểu Grovia: không kẻ dưới tiêu đề cột, đường phân dòng rất nhạt, dòng hover bo tròn. */
+  .dt { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 14px; }
+  .dt thead th {
+    position: sticky; top: 0; z-index: 1;
+    padding: 12px 16px; height: 44px;
+    text-align: left; font-weight: 400; font-size: 13px; color: var(--color-muted); white-space: nowrap;
+  }
+  .dt tbody th { padding: 10px 16px; border-bottom: 1px solid var(--color-rule); text-align: left; font-weight: 400; white-space: nowrap; vertical-align: middle; transition: background-color var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out); }
+  .dt td { padding: 10px 16px; border-bottom: 1px solid var(--color-rule); vertical-align: middle; height: 60px; transition: background-color var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out); }
+  .dt tbody tr:last-child td { border-bottom: 0; }
+  /* Hover: nền phủ cả dòng, bo đều hai đầu; ẩn đường kẻ của chính dòng và dòng ngay trên để vùng hover liền khối. */
+  .dt tbody tr:hover > :is(td, th):not(.dt-mobile) { background: var(--color-hover); border-bottom-color: transparent; }
+  .dt tbody tr:has(+ tr:hover) > :is(td, th) { border-bottom-color: transparent; }
+  .dt tbody tr:hover > :is(td, th):first-child { border-radius: var(--radius-inner) 0 0 var(--radius-inner); }
+  /* Ô cuối hiển thị: ô ngay trước ô mobile (ẩn trên desktop), hoặc ô cuối nếu bảng không có ô mobile. */
+  .dt tbody tr:hover > :is(td, th):is(:has(+ .dt-mobile), :last-child:not(.dt-mobile)) { border-radius: 0 var(--radius-inner) var(--radius-inner) 0; }
+  .dt :is(th, td).num { text-align: right; }
+  .dt td.dt-mobile { display: none; }
+
+  @container (width < 640px) {
+    .dt thead { display: none; }
+    .dt tbody tr { display: block; border-bottom: 1px solid var(--color-rule); }
+    .dt tbody tr:last-child { border-bottom: 0; }
+    .dt td, .dt tbody th { display: none; }
+    .dt td.dt-mobile { display: block; height: auto; padding: 0; border: 0; }
+  }
+}
+
+/* Hàng điều hướng và chip cuộn ngang trên màn hẹp, không cuộn cả trang. */
+.tabs-scroll { overflow-x: auto; scrollbar-width: none; }
+.tabs-scroll::-webkit-scrollbar { display: none; }
+
+/* ---------- Chuyển động có mục đích (đặc tả §16) ---------- */
+
+/* Nội dung trang/tab/panel mới: hiện lên ngắn (180ms) chỉ bằng opacity + transform để chạy trên compositor.
+ * Không trượt ngang (trượt ngang dành cho chỉ báo đang chọn của tab, bộ lọc, điều hướng). */
+@keyframes content-in { from { opacity: 0; transform: translate3d(0, 4px, 0); } }
+.motion-enter { animation: content-in var(--dur-enter) var(--ease-out) both; }
+@keyframes enter-up { from { opacity: 0; transform: translateY(6px); } }
+
+/* Menu, gợi ý tìm kiếm: mở từ phía nút gọi, thu nhỏ rất ít. */
+@keyframes pop-in { from { opacity: 0; transform: translateY(-4px) scale(.985); } }
+.motion-pop { animation: pop-in var(--dur-base) var(--ease-out); transform-origin: top; }
+
+/* Toast: nâng lên từ dưới. */
+.motion-toast { animation: enter-up var(--dur-base) var(--ease-out); }
+
+/* Dòng vừa được chèn (sau “Có N thao tác mới”, phiên bản mới): nền nhấn nhạt dần về trong suốt. */
+@keyframes row-new { from { background-color: color-mix(in oklab, var(--color-action) 22%, transparent); } }
+.motion-new > td, .motion-new { animation: row-new 1600ms var(--ease-out); }
+
+/* Nhấn nút: thu 2% — phản hồi tức thì, không trì hoãn thao tác. */
+.press { transition: transform var(--dur-fast) var(--ease-out), background-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out); }
+.press:active:not(:disabled) { transform: scale(.98); }
+
+/* Mở/đóng mục chi tiết (accordion): chiều cao nội dung chuyển mượt khi trình duyệt hỗ trợ interpolate-size. */
+details.motion-details { interpolate-size: allow-keywords; }
+details.motion-details::details-content {
+  block-size: 0; overflow: clip;
+  transition: block-size var(--dur-base) var(--ease-out), content-visibility var(--dur-base) allow-discrete;
+}
+details.motion-details[open]::details-content { block-size: auto; }
+
+/* Giá trị thay đổi ở vòng tỷ lệ: chuyển tới giá trị mới, không đếm từ 0. */
+.motion-value { transition: stroke-dasharray var(--dur-slow) var(--ease-out); } /* chỉ SVG; không animate width/height */
+/* ---------- Bento Tổng quan (hướng Grovia) ----------
+ * Mobile: Cần xử lý lên đầu (đặc tả §11), rồi tỷ lệ, biểu đồ, thao tác, phân bố.
+ * Tablet: 2 cột. Desktop ≥ 1200: 4 cột, “Cần xử lý” nằm cột phải, cao theo nội dung. */
+.bento {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas: "todo" "ring" "hourly" "recent" "dist";
+}
+@media (min-width: 48rem) {
+  .bento { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-areas: "todo todo" "ring dist" "hourly hourly" "recent recent"; }
+}
+@media (min-width: 75rem) {
+  .bento { grid-template-columns: repeat(4, minmax(0, 1fr)); grid-template-areas: "ring hourly hourly todo" "dist recent recent todo"; }
+}
+.area-todo { grid-area: todo; } .area-ring { grid-area: ring; } .area-hourly { grid-area: hourly; }
+.area-recent { grid-area: recent; } .area-dist { grid-area: dist; }
+
+/* Thanh “phần còn lại” kẻ sọc như mẫu: chỉ là nền, số liệu nằm trong chữ. */
+.hatch { background-image: repeating-linear-gradient(135deg, color-mix(in oklab, var(--color-ink) 14%, transparent) 0 2px, transparent 2px 9px); }
+
+/* ---------- Thẻ và dòng bấm được cả vùng (guide card: stretched link) ----------
+ * Đích chính của thẻ mang class `card-link`; ::after của nó phủ cả thẻ. Control khác nổi lên trên để vẫn bấm được. */
+.card-click { position: relative; transition: box-shadow var(--dur-fast) var(--ease-out), transform var(--dur-fast) var(--ease-out); }
+.card-click .card-link { position: static; }
+/* Đích chính không được có transform khi nhấn: transform biến nút thành khối chứa và vùng phủ ::after co lại. */
+:is(.card-click, .row-click, .dt) .card-link:active { transform: none !important; }
+.card-click .card-link::after { content: ""; position: absolute; inset: 0; z-index: 1; border-radius: inherit; }
+.card-click { border-radius: var(--radius-panel); }
+.card-click :is(a, button, input, select, textarea, summary, label, details):not(.card-link) { position: relative; z-index: 2; }
+.card-click:has(.card-link:hover) { border-color: var(--color-control); box-shadow: 0 4px 12px rgb(31 41 55 / .06); cursor: pointer; }
+.card-click .card-link:focus-visible { outline: none; }
+.card-click:has(.card-link:focus-visible) { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+
+/* Dòng trong danh sách (không phải bảng): bấm cả dòng, nền đổi khi rê chuột. */
+.row-click { position: relative; transition: background-color var(--dur-fast) var(--ease-out); }
+.row-click .card-link { position: static; }
+.row-click .card-link::after { content: ""; position: absolute; inset: 0; z-index: 1; border-radius: inherit; }
+.row-click :is(a, button, input, select, label):not(.card-link) { position: relative; z-index: 2; }
+.row-click:has(.card-link:hover) { background: var(--color-hover); cursor: pointer; }
+.row-click .card-link:focus-visible { outline: none; }
+.row-click:has(.card-link:focus-visible) { outline: 2px solid var(--color-focus); outline-offset: 0; }
+
+/* Dòng bảng: tên trợ lý là đích chính, bấm chỗ nào trên dòng cũng mở chi tiết. */
+.dt tbody tr:has(.card-link) { position: relative; cursor: pointer; }
+.dt tbody tr .card-link::after { content: ""; position: absolute; inset: 0; z-index: 1; }
+.dt tbody tr:has(.card-link) :is(a, button, input, select, label):not(.card-link) { position: relative; z-index: 2; }
+
+/* Card trắng với một lớp viền, không phủ gradient hoặc nhiều lớp bóng. */
+.card { box-shadow: none; }
+
+/* ---------- Tinh chỉnh component Mantine theo token ---------- */
+/* Rãnh thanh tiến độ: cùng sắc với màu đầy, đủ tương phản để thấy phần còn lại. */
+.meter { background-color: color-mix(in oklab, var(--color-data) 16%, var(--color-surface)); }
+.theme-dark .meter { background-color: color-mix(in oklab, var(--color-ink) 18%, transparent); }
+/* Tab: chữ đổi màu, gạch chân là FloatingIndicator trượt ngang (components/ui.jsx). */
+.tab { position: relative; z-index: 1; height: 44px; padding-inline: 12px; font-size: 15px; font-weight: 500; color: var(--color-muted); transition: color var(--dur-fast) var(--ease-out); }
+.tab:hover, .tab[data-active] { color: var(--color-ink); }
+/* Gạch chân: chỉ transform (translate + scaleX) → compositor, không layout mỗi khung. */
+.tab-indicator { position: absolute; left: 0; bottom: 0; height: 2px; border-radius: 2px; background: var(--color-accent); transform-origin: 0 50%; transition: transform var(--dur-slide) var(--ease-out); will-change: transform; pointer-events: none; }
+
+/* Nhóm bộ lọc (SegmentedControl): rãnh viên nhạt, nền đậm trượt sang lựa chọn mới. */
+.seg { background: color-mix(in oklab, var(--color-surface) 82%, transparent); border: 1px solid var(--color-line); padding: 4px; gap: 2px; }
+.seg-indicator { will-change: transform, width; background: var(--color-active) !important; box-shadow: none !important; transition-timing-function: var(--ease-out) !important; }
+.seg-control::before { display: none; }
+/* Mọi mục cùng độ đậm: đổi độ đậm khi chọn làm mục rộng ra và các mục bên cạnh xê dịch. */
+.seg-label { height: 34px; display: flex; align-items: center; justify-content: center; padding-inline: 16px; font-size: 14px; font-weight: 500; color: var(--color-ink) !important; white-space: nowrap; transition: color var(--dur-fast) var(--ease-out); }
+.seg-label[data-active] { color: var(--color-accent) !important; }
+.seg-label:not([data-active]):hover { background: var(--color-hover); border-radius: var(--radius-control); }
+
+/* Điều hướng trên cùng: nền đậm trượt sang mục đang mở. */
+.nav-indicator { will-change: transform, width; background: var(--color-active); border-radius: var(--radius-control); transition-timing-function: var(--ease-out); }
+.nav-link[aria-current="page"], .nav-link[data-current] { color: var(--color-accent); font-weight: 500; }
+
+/* Danh sách của ô chọn: bo góc, đổ bóng nhẹ, mục đang chọn có dấu tích (không nền xanh của hệ điều hành). */
+.select-dropdown { padding: 6px; border: 1px solid var(--color-line); min-width: 180px; max-width: calc(100vw - 32px); }
+.select-option { border-radius: var(--radius-inner); padding: 8px 12px; font-size: 15px; color: var(--color-ink); }
+.select-option[data-combobox-selected]:not([data-combobox-disabled]), .select-option:not([data-combobox-disabled]):hover { background: var(--color-hover); }
+.select-option[data-checked] { background: var(--color-active); color: var(--color-accent); }
+.select-option[data-checked]:hover { background: var(--color-active-hover); }
+.select-option[data-checked] { font-weight: 500; }
+.chip-label { font-size: 14px; }
+.chip-label:not([data-checked]) { background: color-mix(in oklab, var(--color-surface) 82%, transparent); border: 1px solid var(--color-line); color: var(--color-ink); }
+.chip-label:not([data-checked]):not([data-disabled]):hover { background: var(--color-hover); }
+.chip-label[data-checked] { background: var(--color-active); border-color: var(--color-active); color: var(--color-accent); }
+.chip-label[data-checked]:not([data-disabled]):hover { background: var(--color-active-hover); }
+.mantine-Tooltip-tooltip { font-size: 13px; }
+
+/* Lưới không khai báo cột: một cột minmax(0,1fr) để nội dung cuộn ngang bên trong không đẩy rộng trang. */
+.grid:not([class*="grid-cols"]) { grid-template-columns: minmax(0, 1fr); }
+
+/* Cùng phản hồi hover/focus cho bảng, kể cả hàng có checkbox hoặc ô định danh. */
+@layer components {
+  .dt tbody tr:focus-within > :is(td, th):not(.dt-mobile) { background: var(--color-hover); }
+  .dt tbody tr:has(input:checked) > :is(td, th):not(.dt-mobile) { background: var(--color-active); }
+  .dt tbody tr:has(input:checked):hover > :is(td, th):not(.dt-mobile) { background: var(--color-active-hover); }
+  .dt tbody tr:hover > .dt-mobile, .dt tbody tr:focus-within > .dt-mobile { background: var(--color-hover); }
+}
+
+/* Input giữ màu chữ khi hover; trạng thái lỗi và focus có ưu tiên riêng. */
+.mantine-Input-input { transition: border-color var(--dur-fast) var(--ease-out), background-color var(--dur-fast) var(--ease-out); }
+@media (hover: hover) {
+  .mantine-Input-input:not(:disabled):not([data-disabled]):not([data-error]):hover { border-color: var(--color-control); }
+}
+.mantine-Input-input:not(:disabled):not([data-disabled]):not([data-error]):focus { border-color: var(--color-focus); }
+.mantine-Input-input:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+.mantine-Button-root, .mantine-ActionIcon-root { transition: background-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out); }
+.mobile-row-status > span { max-width: 100%; white-space: normal; }

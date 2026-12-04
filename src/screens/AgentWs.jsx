@@ -1,0 +1,655 @@
+import { useEffect, useId, useMemo, useRef, useState } from 'react'
+import { useApp, agentOf, botsUsing, latestReady, readyVersions, versionIn } from '../store.jsx'
+import { BASE_LATEST, MCP_CATALOG, MODELS, PERSONA_FILES, mcpInfo } from '../fixtures.js'
+import { cx, includesText } from '../lib.js'
+import { PageTitle, SrTitle } from '../components/Shell.jsx'
+import { DataTable, IdentityCell, MobileRow } from '../components/DataTable.jsx'
+import { BotStatus, Breadcrumb, BuildState, Button, Card, CardHeader, CopyButton, DemoBox, EmptyNote, Field, Icon, IconButton, InlineError, KeyValues, MemoryMeter, Meter, Mono, SearchInput, Segments, Select, Tabs, TextArea, TextInput, Toggle } from '../components/ui.jsx'
+
+/* ======================================================================
+ * A01–A05: Agent là cấu hình dùng chung, được build thành phiên bản bất biến.
+ * Build xong chưa áp lên trợ lý; Upgrade là bước riêng (T03).
+ * ====================================================================== */
+
+const inFlight = v => ['queued', 'running', 'built'].includes(v.state)
+const versionLabel = v => v.name ?? `commit ${v.commit}`
+
+function SourceNotice() {
+  const { sources, retrySource } = useApp()
+  return (
+    <>
+      {sources.git !== 'ok' && <InlineError title="Chưa tải được nhánh Agent từ Git" detail="Thông tin cấu hình và Agent chưa build có thể chưa đầy đủ. Không coi đây là “không có Agent”." onRetry={retrySource} />}
+      {sources.harbor !== 'ok' && <InlineError title="Chưa tải được phiên bản từ Harbor" detail="Danh sách phiên bản và nút Upgrade tạm khóa; các thông tin khác vẫn xem được." onRetry={retrySource} />}
+    </>
+  )
+}
+
+/* ---------- A01. Danh sách Agent ---------- */
+
+export function AgentList() {
+  const { agents, bots, can, changeTab, q, status, setFilter, sources, loading } = useApp()
+  const harborOk = sources.harbor === 'ok'
+  const rows = agents.filter(a => includesText(`${a.name} ${a.code}`, q)).filter(a => {
+    const used = botsUsing(bots, a.code).length
+    return !status || (status === 'used' && used) || (status === 'unused' && !used) || (status === 'failed' && a.versions[0]?.state === 'failed') || (status === 'noversion' && !readyVersions(a).length)
+  })
+  const breakdown = a => {
+    const used = botsUsing(bots, a.code)
+    if (!used.length) return 'Chưa có trợ lý dùng'
+    return [...new Set(used.map(b => b.version))].map(v => `${v}: ${used.filter(b => b.version === v).length}`).join(' · ')
+  }
+  return (
+    <>
+      <SrTitle title="Agent" />
+      <SourceNotice />
+      <div className="flex flex-wrap items-center gap-2">
+        <SearchInput label="Tìm Agent theo tên hoặc mã" placeholder="Tên hoặc mã Agent" value={q} onChange={e => setFilter('q', e.target.value)} className="w-full sm:w-72" />
+        {can.admin && <Button variant="dark" className="order-first ml-auto sm:order-last" onClick={() => changeTab('agent', { id: 'new' })}><Icon name="plus" />Tạo Agent</Button>}
+        <div className="min-w-0 max-w-full">
+          <Segments label="Lọc Agent" value={status} onChange={v => setFilter('status', v)}
+            options={[{ value: '', label: 'Tất cả' }, { value: 'used', label: 'Có trợ lý dùng' }, { value: 'noversion', label: 'Chưa có phiên bản' }, { value: 'failed', label: 'Build gần nhất lỗi' }]} />
+        </div>
+      </div>
+      <Card className="p-2">
+        <DataTable label="Danh sách Agent" loading={loading} rows={rows} rowKey={a => a.code}
+          empty={<EmptyNote>Không có Agent phù hợp. Thử đổi từ khóa hoặc bỏ bộ lọc.</EmptyNote>}
+          columns={[
+            { key: 'name', header: 'Agent', className: 'w-[28%] max-w-0', cell: a => <IdentityCell title={a.name} sub={a.code} onOpen={() => changeTab('agent', { id: a.code })} /> },
+            { key: 'latest', header: 'Phiên bản mới nhất', cell: a => !harborOk ? <span className="text-muted">—</span> : latestReady(a) ? <span><span className="font-medium">{latestReady(a).name}</span><span className="block text-[14px] text-muted">{latestReady(a).at}</span></span> : <span className="text-muted">Chưa có phiên bản</span> },
+            { key: 'used', header: 'Trợ lý sử dụng', cell: a => (
+              <button type="button" onClick={() => changeTab('assistants', { agent: a.code })} className="text-left hover:underline underline-offset-4">
+                <span className="font-medium tabular-nums">{botsUsing(bots, a.code).length}</span>
+                <span className="block text-[14px] text-muted">{breakdown(a)}</span>
+              </button>
+            ) },
+            { key: 'build', header: 'Build gần nhất', cell: a => a.versions[0] ? <span className="flex flex-col"><BuildState state={a.versions[0].state} /><span className="text-[14px] text-muted">{versionLabel(a.versions[0])} · {a.versions[0].at}</span></span> : <span className="text-muted">Chưa build</span> },
+            { key: 'updated', header: 'Cập nhật', className: 'whitespace-nowrap', cell: a => <span className="text-muted">{a.updatedAt}</span> },
+            { key: 'act', header: <span className="sr-only">Thao tác</span>, num: true, cell: a => (
+              <span className="inline-flex gap-1">
+                {can.admin && <IconButton size="sm" tone="ghost" icon="copy" label={`Nhân bản ${a.name}`} onClick={() => changeTab('agent', { id: 'new', agent: a.code })} />}
+                <IconButton size="sm" icon="chevron" label={`Xem ${a.name}`} onClick={() => changeTab('agent', { id: a.code })} />
+              </span>
+            ) },
+          ]}
+          mobile={a => <MobileRow onOpen={() => changeTab('agent', { id: a.code })} title={a.name} aside={a.versions[0] ? <BuildState state={a.versions[0].state} /> : null}
+            meta={`${a.code} · ${latestReady(a)?.name ?? 'chưa có phiên bản'} · ${botsUsing(bots, a.code).length} trợ lý`} />}
+        />
+      </Card>
+    </>
+  )
+}
+
+/* ---------- A02. Tạo và nhân bản Agent ---------- */
+
+const CODE_RE = /^[a-z][a-z0-9-]{2,39}$/
+
+export function AgentCreate() {
+  const { agents, can, createAgent, changeTab, account, agent: sourceParam } = useApp()
+  const [mode, setMode] = useState(sourceParam ? 'clone' : 'blank')
+  const [source, setSource] = useState(sourceParam || agents[0]?.code)
+  const [form, setForm] = useState({ code: '', name: '', desc: '' })
+  const [errors, setErrors] = useState({})
+  const [submitted, setSubmitted] = useState(false)
+  const firstError = useRef(null)
+  const src = agentOf(agents, source)
+
+  const validate = () => {
+    const e = {}
+    if (!form.code) e.code = 'Nhập mã Agent.'
+    else if (!CODE_RE.test(form.code)) e.code = 'Mã gồm chữ thường không dấu, số và gạch nối; 3–40 ký tự, bắt đầu bằng chữ.'
+    else if (agents.some(a => a.code === form.code)) e.code = 'Mã này đã có Agent dùng (kiểm phía server, mô phỏng).'
+    if (!form.name.trim()) e.name = 'Nhập tên hiển thị.'
+    if (form.desc.length > 200) e.desc = 'Mô tả tối đa 200 ký tự.'
+    return e
+  }
+  const submit = ev => {
+    ev.preventDefault()
+    const e = validate()
+    setErrors(e)
+    if (Object.keys(e).length) { requestAnimationFrame(() => firstError.current?.querySelector('[aria-invalid="true"]')?.focus()); return }
+    setSubmitted(true)
+    createAgent({ ...form, source: mode === 'clone' ? source : null }, account)
+    changeTab('agent', { id: form.code, sub: 'edit' })
+  }
+  const bind = key => ({ id: `f-${key}`, value: form[key], 'aria-invalid': !!errors[key], 'aria-describedby': errors[key] ? `f-${key}-error` : `f-${key}-hint`, onChange: e => setForm(f => ({ ...f, [key]: e.target.value })) })
+
+  if (!can.admin) return <PermissionNote title="Tạo Agent" text="Chỉ quản trị viên được tạo, nhân bản, sửa và build Agent (AGENT phần 5)." />
+  return (
+    <>
+      <Breadcrumb items={[{ label: 'Agent', onClick: () => changeTab('agent') }, { label: 'Tạo Agent' }]} />
+      <PageTitle title="Tạo Agent" />
+      <form onSubmit={submit} noValidate ref={firstError} className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,1fr)_380px] lg:items-start">
+        <Card className="grid gap-5 p-6">
+          <fieldset className="m-0 grid gap-2 border-0 p-0">
+            <legend className="mb-2 text-[14px] font-medium">Nguồn</legend>
+            <div className="flex flex-wrap gap-2">
+              <Segments label="Cách tạo" value={mode} onChange={setMode} options={[{ value: 'blank', label: 'Tạo trống' }, { value: 'clone', label: 'Nhân bản Agent' }]} />
+            </div>
+            {mode === 'clone' && (
+              <div className="mt-2 grid gap-1.5">
+                <Select label="Agent nguồn" value={source} onChange={e => setSource(e.target.value)} className="w-full">
+                  {agents.map(a => <option key={a.code} value={a.code}>{a.name} ({a.code})</option>)}
+                </Select>
+                <p className="m-0 text-[14px] text-muted">Từ nhánh hiện tại @ <Mono>{src?.branch.commit}</Mono></p>
+              </div>
+            )}
+          </fieldset>
+          <Field label="Mã Agent" id="f-code" hint={`Định danh kỹ thuật dự kiến: nhánh agent/${form.code || '…'}, image harbor.geo/aoc/${form.code || '…'}`} error={errors.code}>
+            <TextInput {...bind('code')} placeholder="vd. tro-ly-tiep-dan" autoComplete="off" spellCheck={false} className="font-mono" />
+          </Field>
+          <Field label="Tên hiển thị" id="f-name" hint="Đổi tên sau này không đổi mã." error={errors.name}>
+            <TextInput {...bind('name')} placeholder="vd. Trợ lý tiếp dân" />
+          </Field>
+          <Field label="Mô tả" id="f-desc" hint={`${form.desc.length}/200 · Nêu đối tượng và mục đích.`} error={errors.desc}>
+            <TextArea {...bind('desc')} rows={3} className="font-sans" />
+          </Field>
+          <div className="flex flex-wrap gap-2">
+            <Button type="submit" variant="primary" disabled={submitted}>Tạo Agent</Button>
+            <Button variant="ghost" onClick={() => changeTab('agent')}>Hủy</Button>
+          </div>
+        </Card>
+        <Card className="p-6">
+          <h2 className="m-0 mb-3 text-[18px] font-medium">{mode === 'clone' ? 'Nội dung kế thừa' : 'Bắt đầu từ trống'}</h2>
+          {mode === 'clone' && src ? (
+            <KeyValues labelWidth="96px" rows={[
+              ['Persona', `${PERSONA_FILES.length} file`],
+              ['MCP', src.branch.mcp.map(id => mcpInfo(id)?.name ?? id).join(', ') || 'Không có'],
+              ['Model', `${src.branch.model.primary}${src.branch.model.fallback ? ` · dự phòng ${src.branch.model.fallback}` : ''}`],
+              ['Skills', src.branch.skills.map(s => s.name).join(', ')],
+              ['Base image', src.base],
+            ]} />
+          ) : <p className="m-0 text-[15px] text-muted">Persona 4 file trống, chưa bật MCP, model mặc định, skill chung từ base.</p>}
+        </Card>
+      </form>
+    </>
+  )
+}
+
+export function PermissionNote({ title, text }) {
+  return (
+    <>
+      <PageTitle title={title} />
+      <Card className="flex items-start gap-3 p-6"><Icon name="info" className="mt-0.5 size-5 text-muted" /><p className="m-0 text-[15px]">Tài khoản của bạn chưa có quyền này. {text}</p></Card>
+    </>
+  )
+}
+
+/* ---------- A03 + A05. Chi tiết Agent, phiên bản, build ---------- */
+
+export function AgentDetail() {
+  const { agents, bots, id, sub, setSub, changeTab, can, version, setFilter, sources, updateBase, account } = useApp()
+  const agent = agentOf(agents, id)
+  if (!agent) return <EmptyAgent />
+  const ready = readyVersions(agent)
+  const viewing = versionIn(agent, version) ?? latestReady(agent) ?? agent.versions[0]
+  const harborOk = sources.harbor === 'ok'
+  const tab = sub || 'overview'
+  const canDeploy = harborOk && viewing?.state === 'ready'
+  return (
+    <>
+      <Breadcrumb items={[{ label: 'Agent', onClick: () => changeTab('agent') }, { label: agent.name }]} />
+      <PageTitle title={agent.name} eyebrow={<p className="m-0 mb-1"><Mono className="text-[14px] text-muted">{agent.code}</Mono></p>} meta={agent.desc}>
+        {can.admin && <Button onClick={() => changeTab('agent', { id: agent.code, sub: 'edit' })}><Icon name="edit" />Sửa Agent</Button>}
+        <Button disabled={!canDeploy} onClick={() => changeTab('playground', { agent: agent.code, version: viewing.name })}><Icon name="chat" />Thử phiên bản</Button>
+        <Button variant="dark" disabled={!canDeploy} onClick={() => changeTab('upgrade', { agent: agent.code, version: viewing.name })}><Icon name="upgrade" />Upgrade</Button>
+      </PageTitle>
+      {!canDeploy && <p className="m-0 -mt-3 text-[14px] text-muted">{!harborOk ? 'Chưa tải được Harbor.' : !ready.length ? 'Cần build trước khi thử hoặc Upgrade.' : `${versionLabel(viewing)} chưa có image.`}</p>}
+      <SourceNotice />
+      {agent.base !== BASE_LATEST && (
+        <Card className="flex flex-wrap items-center justify-between gap-3 px-6 py-4">
+          <p className="m-0 min-w-0 text-[15px]"><Icon name="info" className="mr-2 inline size-5 align-[-4px] text-muted" />Có base image mới <Mono>{BASE_LATEST}</Mono> (đang dùng <Mono>{agent.base}</Mono>)</p>
+          {can.admin && <Button size="sm" onClick={() => { updateBase(agent.code, account); setSub('builds') }}>Cập nhật base image &amp; build</Button>}
+        </Card>
+      )}
+      <Tabs label="Phần của Agent" value={tab} onChange={setSub}
+        aside={agent.versions.some(v => v.name) && (
+          <Segments label="Chọn phiên bản" value={viewing?.name ?? ''} onChange={v => setFilter('version', v)}
+            options={agent.versions.filter(v => v.name).map(v => ({ value: v.name, label: v.name }))} />
+        )} tabs={[
+        { id: 'overview', label: 'Tổng quan & phiên bản' },
+        { id: 'config', label: 'Cấu hình' },
+        { id: 'builds', label: 'Build & lịch sử', icon: agent.versions.some(inFlight) ? 'clock' : undefined },
+        { id: 'assistants', label: 'Trợ lý sử dụng' },
+      ]}>
+        {tab === 'overview' && <AgentOverview agent={agent} viewing={viewing} />}
+        {tab === 'config' && <AgentConfig agent={agent} />}
+        {tab === 'builds' && <AgentBuilds agent={agent} />}
+        {tab === 'assistants' && <AgentAssistants agent={agent} />}
+      </Tabs>
+    </>
+  )
+}
+
+function EmptyAgent() {
+  const { changeTab } = useApp()
+  return <Card><EmptyNote action={<Button onClick={() => changeTab('agent')}>Về danh sách Agent</Button>}>Không tìm thấy Agent này trong dữ liệu hiện tại.</EmptyNote></Card>
+}
+
+function AgentOverview({ agent, viewing }) {
+  const { bots, can, changeTab, sources } = useApp()
+  const used = botsUsing(bots, agent.code)
+  const named = agent.versions.filter(v => v.name)
+  const max = Math.max(1, ...named.map(v => botsUsing(bots, agent.code, v.name).length))
+  return (
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+      <Card>
+        <CardHeader title={viewing ? `Phiên bản ${versionLabel(viewing)}` : 'Chưa có phiên bản'} />
+        <div className="px-6 pb-6">
+          {!viewing ? (
+            <p className="m-0 text-[15px] text-muted">Agent cần được build trước khi Onboard hay Upgrade. {can.admin ? 'Mở Sửa Agent rồi Lưu và build.' : 'Liên hệ quản trị viên để build.'}</p>
+          ) : (
+            <KeyValues rows={[
+              ['Trạng thái', <BuildState state={viewing.state} />],
+              ['Build lúc', `${viewing.at} · ${viewing.by ?? '—'}`],
+              ['Commit', <Mono>{viewing.commit}</Mono>],
+              ['Base image', <Mono>{viewing.base}</Mono>],
+              ['Image', sources.harbor !== 'ok' ? <span className="text-muted">Chưa tải được Harbor</span> : viewing.image ? <span className="flex flex-col"><Mono>{viewing.image}</Mono><Mono className="text-muted">{viewing.digest}</Mono></span> : <span className="text-muted">Chưa có image</span>],
+              ['Model', viewing.model],
+              ['MCP', viewing.mcp.map(id => mcpInfo(id)?.name ?? id).join(', ') || '—'],
+              viewing.error && ['Lỗi build', <span className="text-neg">{viewing.error}</span>],
+            ]} />
+          )}
+        </div>
+      </Card>
+      <Card>
+        <CardHeader title="Trợ lý theo phiên bản" />
+        <div className="grid gap-3 px-6 pb-6">
+          {!named.length && <p className="m-0 text-[15px] text-muted">Chưa có phiên bản nên chưa có trợ lý dùng.</p>}
+          {named.map(v => {
+            const n = botsUsing(bots, agent.code, v.name).length
+            return (
+              <button key={v.name} type="button" onClick={() => changeTab('assistants', { agent: agent.code, version: v.name })} className="group -mx-2 grid grid-cols-[56px_minmax(0,1fr)_40px] items-center gap-3 rounded-inner px-2 py-1.5 text-left transition-colors duration-150 hover:bg-hover">
+                <span className="font-medium">{v.name}</span>
+                <Meter value={(n / max) * 100} size={10} label={`${v.name}: ${n} trợ lý`} />
+                <span className="text-right tabular-nums">{n}</span>
+              </button>
+            )
+          })}
+        </div>
+      </Card>
+    </div>
+  )
+}
+
+function AgentConfig({ agent }) {
+  const { can, changeTab } = useApp()
+  const [file, setFile] = useState(PERSONA_FILES[0])
+  const b = agent.branch
+  return (
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
+      <Card>
+        <CardHeader title="Persona">
+          {can.admin && <Button size="sm" onClick={() => changeTab('agent', { id: agent.code, sub: 'edit' })}><Icon name="edit" />Sửa</Button>}
+        </CardHeader>
+        <div className="px-6 pb-6">
+          <Segments label="Chọn file persona" className="mb-3" value={file} onChange={setFile} options={PERSONA_FILES.map(f => ({ value: f, label: f }))} />
+          <pre className="m-0 max-h-72 overflow-auto rounded-inner bg-ground/60 p-4 font-mono text-[14px] leading-6 whitespace-pre-wrap">{b.persona[file]}</pre>
+        </div>
+      </Card>
+      <Card>
+        <CardHeader title="MCP, model và skills" />
+        <div className="px-6 pb-6">
+          <KeyValues labelWidth="96px" rows={[
+            ['Model', `${b.model.primary}${b.model.fallback ? ` · dự phòng ${b.model.fallback}` : ''}`],
+            ['MCP', <span className="flex flex-col gap-1">{b.mcp.map(id => <span key={id}>{mcpInfo(id)?.name ?? id}{mcpInfo(id)?.custom && <span className="text-[14px] text-muted"> · tùy chỉnh</span>}</span>)}</span>],
+            ['Skills', <span className="flex flex-col gap-1">{b.skills.map(s => <span key={s.name}><Mono>{s.name}</Mono> <span className="text-[14px] text-muted">{s.source === 'base' ? 'chung từ base' : 'riêng Agent'}</span></span>)}</span>],
+            ['Base image', <Mono>{agent.base}</Mono>],
+          ]} />
+        </div>
+      </Card>
+    </div>
+  )
+}
+
+function AgentBuilds({ agent }) {
+  const { bots, advanceBuild, changeTab, sources } = useApp()
+  const running = agent.versions.filter(inFlight)
+  return (
+    <>
+      {running.map(v => (
+        <Card key={v.commit} className="grid gap-3 p-6" role="status" aria-live="polite">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 className="m-0 text-[18px] font-medium">Build commit <Mono className="text-[16px]">{v.commit}</Mono></h2>
+              <p className="m-0 text-[14px] text-muted">Gửi lúc {v.at} bởi {v.by}</p>
+            </div>
+            <BuildState state={v.state} />
+          </div>
+          <ol className="m-0 flex flex-wrap gap-2 p-0">
+            {['queued', 'running', 'built', 'ready'].map((s, i, all) => {
+              const done = all.indexOf(v.state) > i
+              return <li key={s} className={cx('flex items-center gap-1.5 rounded-control px-3 py-1 text-[14px]', v.state === s ? 'bg-active text-accent' : done ? 'bg-hover text-ink' : 'text-muted')}>{done && <Icon name="check" />}{['Đã gửi', 'Đang build', 'Chờ image', 'Sẵn sàng'][i]}</li>
+            })}
+          </ol>
+          <DemoBox>
+            <Button size="sm" onClick={() => advanceBuild(agent.code, v.commit)}>Bước pipeline tiếp theo</Button>
+            <Button size="sm" variant="danger" onClick={() => advanceBuild(agent.code, v.commit, true)}>Build lỗi</Button>
+          </DemoBox>
+        </Card>
+      ))}
+      <Card className="p-2">
+        <DataTable label="Lịch sử phiên bản" rows={agent.versions} rowKey={v => v.commit} rowClass={v => v.fresh && 'motion-new'}
+          empty={<EmptyNote>Chưa có lần build nào.</EmptyNote>}
+          columns={[
+            { key: 'v', header: 'Phiên bản', cell: v => <span className="font-medium">{versionLabel(v)}</span> },
+            { key: 'commit', header: 'Commit', cell: v => <Mono>{v.commit}</Mono> },
+            { key: 'at', header: 'Thời gian', className: 'whitespace-nowrap', cell: v => <span>{v.at}<span className="block text-[14px] text-muted">{v.by ?? '—'}</span></span> },
+            { key: 'state', header: 'Build', cell: v => <span className="flex flex-col"><BuildState state={sources.git !== 'ok' && inFlight(v) ? 'unknown' : v.state} />{v.error && <span className="max-w-[280px] text-[14px] text-neg">{v.error}</span>}</span> },
+            { key: 'used', header: 'Trợ lý dùng', num: true, cell: v => v.name ? botsUsing(bots, agent.code, v.name).length : '—' },
+            { key: 'act', header: <span className="sr-only">Thao tác</span>, num: true, cell: v => v.state === 'ready' && v.name && (
+              <span className="inline-flex gap-1">
+                <IconButton size="sm" tone="ghost" icon="chat" label={`Thử ${v.name} trên sandbox`} onClick={() => changeTab('playground', { agent: agent.code, version: v.name })} />
+                <IconButton size="sm" icon="upgrade" label={`Upgrade lên ${v.name}`} onClick={() => changeTab('upgrade', { agent: agent.code, version: v.name })} />
+              </span>
+            ) },
+          ]}
+          mobile={v => <MobileRow title={versionLabel(v)} aside={<BuildState state={v.state} />} meta={`${v.commit} · ${v.at}${v.name ? ` · ${botsUsing(bots, agent.code, v.name).length} trợ lý` : ''}`} onOpen={() => {}} />}
+        />
+      </Card>
+    </>
+  )
+}
+
+function AgentAssistants({ agent }) {
+  const { bots, changeTab, openPanel } = useApp()
+  const [ver, setVer] = useState('')
+  const rows = botsUsing(bots, agent.code, ver)
+  return (
+    <Card className="p-2">
+      <div className="flex flex-wrap items-center justify-between gap-2 px-4 pt-3">
+        <Select label="Lọc theo phiên bản" value={ver} onChange={e => setVer(e.target.value)}>
+          <option value="">Mọi phiên bản</option>
+          {readyVersions(agent).map(v => <option key={v.name} value={v.name}>{v.name}</option>)}
+        </Select>
+        <Button size="sm" onClick={() => changeTab('assistants', { agent: agent.code, version: ver })}>Mở trong danh sách Trợ lý<Icon name="arrow" /></Button>
+      </div>
+      <DataTable label="Trợ lý sử dụng Agent" rows={rows} rowKey={b => b.key}
+        empty={<EmptyNote>Chưa có trợ lý dùng {ver ? `phiên bản ${ver}` : 'Agent này'}. Đây là trạng thái bình thường của bản vừa build.</EmptyNote>}
+        columns={[
+          { key: 'who', header: 'Trợ lý', cell: b => <IdentityCell title={b.name} sub={b.account} onOpen={() => openPanel('bot', b.key)} /> },
+          { key: 'v', header: 'Phiên bản', cell: b => <span className="font-medium">{b.version}</span> },
+          { key: 's', header: 'Trạng thái', cell: b => <BotStatus status={b.status} /> },
+          { key: 'm', header: 'Bộ nhớ', num: true, cell: b => <MemoryMeter memory={b.memory} /> },
+        ]}
+        mobile={b => <MobileRow onOpen={() => openPanel('bot', b.key)} title={b.name} aside={<BotStatus status={b.status} />} meta={`${b.account} · ${b.version}`} />}
+      />
+    </Card>
+  )
+}
+
+/* ---------- A04. Trình sửa Agent ---------- */
+
+/** openclaw.json là cùng một dữ liệu với form: form đổi → JSON đổi; JSON hợp lệ đổi → form đổi. */
+const toJson = d => JSON.stringify({ model: { primary: d.model.primary, fallbacks: d.model.fallback ? [d.model.fallback] : [] }, mcp: { servers: Object.fromEntries(d.mcp.map(id => [id, { enabled: true }])) }, ...d.extra }, null, 2)
+function fromJson(text, draft) {
+  const obj = JSON.parse(text)
+  const { model, mcp, ...extra } = obj
+  return { ...draft, model: { primary: model?.primary ?? '', fallback: model?.fallbacks?.[0] ?? '' }, mcp: Object.keys(mcp?.servers ?? {}).filter(k => mcp.servers[k]?.enabled !== false), extra }
+}
+function jsonError(text) {
+  try { JSON.parse(text); return null } catch (e) {
+    const m = /position (\d+)/.exec(e.message)
+    if (!m) return e.message
+    const pos = Number(m[1]), before = text.slice(0, pos)
+    return `Dòng ${before.split('\n').length}, cột ${pos - before.lastIndexOf('\n')}: ${e.message.replace(/ in JSON at position \d+.*$/, '')}`
+  }
+}
+const SKILL_LIMIT = 256 * 1024
+
+/** Khác biệt theo dòng: đủ đọc được thay đổi, không cần thư viện diff. */
+function lineDiff(a, b) {
+  const A = a.split('\n'), B = b.split('\n'), out = []
+  const setA = new Set(A), setB = new Set(B)
+  A.forEach(l => { if (!setB.has(l)) out.push(['-', l]) })
+  B.forEach(l => { if (!setA.has(l)) out.push(['+', l]) })
+  return out
+}
+
+export function AgentEditor() {
+  const { agents, id, can, changeTab, saveAndBuild, account, setLeaveGuard } = useApp()
+  const agent = agentOf(agents, id)
+  const base = useMemo(() => agent && { ...structuredClone(agent.branch), skills: agent.branch.skills.map(s => ({ ...s, content: s.content ?? `# ${s.name}\n\nMô tả kỹ năng.\n` })) }, [agent?.branch.commit]) // eslint-disable-line react-hooks/exhaustive-deps
+  const [draft, setDraft] = useState(base)
+  const [section, setSection] = useState('persona')
+  const [file, setFile] = useState(PERSONA_FILES[0])
+  const [preview, setPreview] = useState(false)
+  const [jsonText, setJsonText] = useState(() => base && toJson(base))
+  const [issues, setIssues] = useState(null)
+  const [review, setReview] = useState(false)
+  const [conflict, setConflict] = useState(false) // demo: nhánh đổi từ phiên khác
+  const [conflictShown, setConflictShown] = useState(false)
+  const [sending, setSending] = useState(false)
+  const headingRef = useRef(null)
+  const jsonErr = jsonError(jsonText ?? '{}')
+
+  const changes = useMemo(() => !draft ? [] : [
+    ...PERSONA_FILES.filter(f => draft.persona[f] !== base.persona[f]).map(f => ({ file: f, before: base.persona[f], after: draft.persona[f] })),
+    ...(toJson(draft) !== toJson(base) ? [{ file: 'openclaw.json', before: toJson(base), after: toJson(draft) }] : []),
+    ...draft.skills.filter(s => s.source === 'agent' && s.content !== base.skills.find(x => x.name === s.name)?.content).map(s => ({ file: `skills/${s.name}/SKILL.md`, before: base.skills.find(x => x.name === s.name)?.content ?? '', after: s.content })),
+    ...base.skills.filter(s => s.source === 'agent' && !draft.skills.some(x => x.name === s.name)).map(s => ({ file: `skills/${s.name}/SKILL.md`, before: s.content, after: '', removed: true })),
+  ], [draft, base])
+  const dirty = changes.length > 0
+
+  useEffect(() => {
+    setLeaveGuard(dirty ? () => window.confirm('Bạn có thay đổi chưa lưu trong editor. Bỏ thay đổi và rời trang?') : null)
+    const onUnload = e => { if (dirty) e.preventDefault() }
+    window.addEventListener('beforeunload', onUnload)
+    return () => { setLeaveGuard(null); window.removeEventListener('beforeunload', onUnload) }
+  }, [dirty, setLeaveGuard])
+
+  if (!agent) return <EmptyAgent />
+  if (!can.admin) return <PermissionNote title={`Sửa ${agent.name}`} text="Chỉ quản trị viên được sửa và build Agent (AGENT phần 5)." />
+
+  const update = fn => { const next = fn(structuredClone(draft)); setDraft(next); setJsonText(toJson(next)) }
+  const onJson = text => { setJsonText(text); if (!jsonError(text)) setDraft(fromJson(text, draft)) }
+  const check = () => {
+    const list = []
+    if (jsonErr) list.push({ section: 'json', file: 'openclaw.json', text: jsonErr })
+    PERSONA_FILES.forEach(f => { if (!draft.persona[f].trim()) list.push({ section: 'persona', file: f, text: 'File trống.' }) })
+    draft.skills.filter(s => s.source === 'agent').forEach(s => {
+      if (!/^[a-z0-9-]+$/.test(s.name)) list.push({ section: 'skills', file: s.name || '(chưa đặt tên)', text: 'Tên skill chỉ gồm chữ thường, số, gạch nối.' })
+      if (!/^# /m.test(s.content)) list.push({ section: 'skills', file: s.name, text: 'Thiếu tiêu đề cấp 1 (# …).' })
+      if (new Blob([s.content]).size > SKILL_LIMIT) list.push({ section: 'skills', file: s.name, text: 'Vượt 256 KB.' })
+    })
+    if (!draft.model.primary) list.push({ section: 'mcp', file: 'openclaw.json', text: 'Chưa chọn model chính.' })
+    setIssues(list)
+    if (list.length) setSection(list[0].section)
+    return list
+  }
+  const openReview = () => { if (!check().length) { setReview(true); requestAnimationFrame(() => headingRef.current?.focus()) } }
+  const send = () => {
+    if (conflict) { setConflictShown(true); setReview(false); return }
+    setSending(true)
+    saveAndBuild(agent.code, draft, account)
+    setLeaveGuard(null)
+    changeTab('agent', { id: agent.code, sub: 'builds' })
+  }
+  const discard = () => { setDraft(base); setJsonText(toJson(base)); setIssues(null); setConflictShown(false); setConflict(false) }
+
+  const SECTIONS = [['persona', 'Persona', 'file'], ['mcp', 'MCP & model', 'plug'], ['json', 'openclaw.json', 'settings'], ['skills', 'Skills', 'layers'], ['changes', 'Thay đổi', 'git']]
+  return (
+    <>
+      <Breadcrumb items={[{ label: 'Agent', onClick: () => changeTab('agent') }, { label: agent.name, onClick: () => changeTab('agent', { id: agent.code }) }, { label: 'Sửa' }]} />
+      <PageTitle title={`Sửa ${agent.name}`} meta={<>
+        <span>Nhánh hiện tại @ <Mono>{base.commit}</Mono></span><span aria-hidden="true">·</span>
+        <span className={cx(dirty && 'font-medium text-ink')}>{dirty ? `${changes.length} thay đổi chưa lưu` : 'Chưa có thay đổi'}</span><span aria-hidden="true">·</span>
+      </>}>
+        <Button onClick={check}><Icon name="check" />Kiểm tra</Button>
+        <Button onClick={() => setSection('changes')} disabled={!dirty}><Icon name="git" />Xem thay đổi</Button>
+        <Button variant="primary" onClick={openReview} disabled={!dirty || sending}>Lưu và build</Button>
+      </PageTitle>
+
+      {conflictShown && (
+        <Card className="grid gap-3 border-warn-line bg-warn-bg p-5 text-warn" role="alert">
+          <p className="m-0 flex items-center gap-2 font-medium"><Icon name="alert" className="size-5" />Agent đã được cập nhật từ phiên khác. Xem khác biệt trước khi lưu.</p>
+          <p className="m-0 text-[14px]">Nhánh đã có commit mới sau @ {base.commit}. Thay đổi của bạn vẫn được giữ ở đây; không tự ghi đè.</p>
+          <div className="flex flex-wrap gap-2">
+            <CopyAll changes={changes} />
+            <Button size="sm" onClick={discard}>Tải bản mới và bỏ thay đổi</Button>
+          </div>
+        </Card>
+      )}
+      {issues && (issues.length
+        ? <Card className="grid gap-2 border-neg-line p-5" role="alert"><p className="m-0 font-medium text-neg">Kiểm tra thấy {issues.length} lỗi</p><ul className="m-0 grid gap-1 pl-5 text-[14px]">{issues.map((i, k) => <li key={k}><button type="button" className="text-left underline underline-offset-4" onClick={() => setSection(i.section)}>{i.file}</button>: {i.text}</li>)}</ul></Card>
+        : <p role="status" className="m-0 flex items-center gap-2 text-[14px] text-muted"><Icon name="check" />Không thấy lỗi</p>)}
+
+      {review && (
+        <Card className="grid gap-4 p-6">
+          <h2 ref={headingRef} tabIndex={-1} className="m-0 text-[18px] font-medium outline-none">Tóm tắt trước khi Lưu và build</h2>
+          <ul className="m-0 grid gap-1 pl-5 text-[15px]">{changes.map(c => <li key={c.file}><Mono>{c.file}</Mono>{c.removed && ' (xóa)'}</li>)}</ul>
+          <p className="m-0 text-[15px]">MCP: {draft.mcp.map(m => mcpInfo(m)?.name ?? m).join(', ') || 'không bật'} · Model: {draft.model.primary}{draft.model.fallback && ` / ${draft.model.fallback}`}</p>
+          <p className="m-0 text-[15px]">Gom tất cả thành <strong className="font-medium">một commit</strong> và một lần build. <strong className="font-medium">Chưa áp lên trợ lý</strong>: Upgrade là bước riêng.</p>
+          <div className="flex flex-wrap gap-2">
+            <Button variant="primary" onClick={send} disabled={sending}>{sending ? 'Đang gửi…' : 'Gửi build'}</Button>
+            <Button variant="ghost" onClick={() => setReview(false)}>Quay lại sửa</Button>
+          </div>
+        </Card>
+      )}
+
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[220px_minmax(0,1fr)] lg:items-start">
+        <nav aria-label="Phần cấu hình" className="tabs-scroll flex gap-1 lg:sticky lg:top-6 lg:flex-col">
+          {SECTIONS.map(([sid, label, icon]) => {
+            const n = sid === 'changes' ? changes.length : (issues ?? []).filter(i => i.section === sid).length
+            return (
+              <button key={sid} type="button" aria-current={section === sid ? 'true' : undefined} onClick={() => setSection(sid)}
+                className={cx('press flex h-11 flex-none items-center gap-2.5 rounded-control px-4 text-left text-[15px]', section === sid ? 'bg-active text-accent' : 'bg-surface/70 hover:bg-surface')}>
+                <Icon name={icon} />{label}
+                {n > 0 && (sid === 'changes'
+                  ? <span aria-label="có thay đổi" className="ml-auto size-2 rounded-full bg-action" />
+                  : <span className="ml-auto text-neg"><Icon name="alert" /><span className="sr-only">có lỗi</span></span>)}
+              </button>
+            )
+          })}
+        </nav>
+        <Card className="min-h-[420px] p-6">
+          {section === 'persona' && (
+            <div className="grid gap-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <Segments label="File persona" className="flex-1" value={file} onChange={setFile}
+                  options={PERSONA_FILES.map(f => ({ value: f, label: <span className="flex items-center gap-1.5">{f}{draft.persona[f] !== base.persona[f] && <span aria-label="đã đổi" className="size-1.5 rounded-full bg-action" />}</span> }))} />
+                <Toggle checked={preview} onChange={setPreview} label="Xem trước" showLabel />
+              </div>
+              {preview ? (
+                <div className="grid gap-2">
+                  <MarkdownPreview text={draft.persona[file].replaceAll('{{ho_ten}}', 'Nguyễn Văn A').replaceAll('{{don_vi}}', 'Sở Tài chính').replaceAll('{{phong_ban}}', 'Văn phòng')} />
+                </div>
+              ) : (
+                <TextArea aria-label={`Nội dung ${file}`} rows={14} value={draft.persona[file]} onChange={e => update(d => { d.persona[file] = e.target.value; return d })} />
+              )}
+            </div>
+          )}
+          {section === 'mcp' && (
+            <div className="grid gap-6">
+              {jsonErr && <InlineError title="openclaw.json đang lỗi cú pháp" detail="Form tạm khóa để không ghi đè nội dung bạn đang sửa. Sửa JSON trước." />}
+              <fieldset disabled={!!jsonErr} className="m-0 grid gap-3 border-0 p-0">
+                <legend className="mb-1 text-[16px] font-medium">MCP từ catalog</legend>
+                {MCP_CATALOG.map(m => (
+                  <div key={m.id} className="flex items-center justify-between gap-4 rounded-inner border border-line px-4 py-3">
+                    <div className="min-w-0">
+                      <p className="m-0 font-medium">{m.name}</p>
+                      <p className="m-0 text-[14px] text-muted">{m.desc}{m.env.length > 0 && <> · cần khóa <Mono>{m.env.join(', ')}</Mono></>}</p>
+                    </div>
+                    <Toggle label={`Bật ${m.name}`} checked={draft.mcp.includes(m.id)} onChange={on => update(d => { d.mcp = on ? [...d.mcp, m.id] : d.mcp.filter(x => x !== m.id); return d })} />
+                  </div>
+                ))}
+                {draft.mcp.filter(id => !MCP_CATALOG.some(m => m.id === id)).map(id => (
+                  <div key={id} className="flex items-center justify-between gap-4 rounded-inner border border-dashed border-control px-4 py-3">
+                    <div><p className="m-0 font-medium">{id}</p><p className="m-0 text-[14px] text-muted">MCP tùy chỉnh · sửa trong openclaw.json</p></div>
+                    <span className="text-[14px] text-muted">Đang bật</span>
+                  </div>
+                ))}
+              </fieldset>
+              <fieldset disabled={!!jsonErr} className="m-0 grid gap-3 border-0 p-0 sm:grid-cols-2">
+                <legend className="mb-1 text-[16px] font-medium">Model</legend>
+                <ModelField label="Model chính" value={draft.model.primary} onChange={v => update(d => { d.model.primary = v; return d })} />
+                <ModelField label="Model dự phòng" value={draft.model.fallback} allowEmpty onChange={v => update(d => { d.model.fallback = v; return d })} />
+              </fieldset>
+            </div>
+          )}
+          {section === 'json' && (
+            <div className="grid gap-3">
+              <TextArea aria-label="Nội dung openclaw.json" aria-invalid={!!jsonErr} rows={18} value={jsonText} onChange={e => onJson(e.target.value)} spellCheck={false} />
+              {jsonErr ? <p className="m-0 flex items-center gap-1.5 text-[14px] text-neg" role="status"><Icon name="alert" />{jsonErr}</p> : <p className="m-0 text-[14px] text-muted" role="status">JSON hợp lệ.</p>}
+            </div>
+          )}
+          {section === 'skills' && <SkillsEditor draft={draft} update={update} />}
+          {section === 'changes' && (
+            <div className="grid gap-4">
+              {!changes.length && <p className="m-0 text-[15px] text-muted">Chưa có thay đổi nào.</p>}
+              {changes.map(c => (
+                <section key={c.file} className="rounded-inner border border-line">
+                  <h3 className="m-0 border-b border-rule px-4 py-2 text-[15px] font-medium"><Mono>{c.file}</Mono>{c.removed && <span className="text-[14px] text-muted"> · xóa</span>}</h3>
+                  <pre className="m-0 max-h-64 overflow-auto px-4 py-2 font-mono text-[13.5px] leading-6">{lineDiff(c.before, c.after).map(([s, l], i) => <div key={i} className={s === '+' ? 'bg-pos-bg text-pos' : 'bg-neg-bg text-neg'}><span aria-hidden="true">{s} </span><span className="sr-only">{s === '+' ? 'Thêm: ' : 'Bỏ: '}</span>{l || ' '}</div>)}</pre>
+                </section>
+              ))}
+              {dirty && <Button variant="ghost" className="justify-self-start" onClick={discard}><Icon name="restore" />Bỏ mọi thay đổi</Button>}
+            </div>
+          )}
+        </Card>
+      </div>
+      <DemoBox>
+        <Button size="sm" onClick={() => setConflict(true)} disabled={conflict}>{conflict ? 'Nhánh đã đổi (lần gửi tới sẽ gặp 409)' : 'Nhánh vừa đổi từ phiên khác'}</Button>
+        <Button size="sm" onClick={() => changeTab('agent', { id: agent.code })}>Về trang Agent</Button>
+      </DemoBox>
+    </>
+  )
+}
+
+function CopyAll({ changes }) {
+  return <CopyButton text={changes.map(c => `--- ${c.file}\n${c.after}`).join('\n\n')} label="Sao chép phần đang sửa" />
+}
+
+function ModelField({ label, value, onChange, allowEmpty }) {
+  const id = useId()
+  const custom = value && !MODELS.includes(value)
+  return (
+    <Field label={label} id={id} error={undefined}>
+      <TextInput id={id} list={`${id}-list`} value={value} onChange={e => onChange(e.target.value)} placeholder={allowEmpty ? 'Không dùng' : ''} />
+      <datalist id={`${id}-list`}>{MODELS.map(m => <option key={m} value={m} />)}</datalist>
+      {custom && <p className="m-0 flex items-center gap-1.5 text-[14px] text-warn"><Icon name="alert" />Model ngoài danh sách của môi trường. Vẫn cho lưu; backend sẽ kiểm.</p>}
+    </Field>
+  )
+}
+
+function SkillsEditor({ draft, update }) {
+  const [open, setOpen] = useState(draft.skills.find(s => s.source === 'agent')?.name ?? null)
+  const baseNames = draft.skills.filter(s => s.source === 'base').map(s => s.name)
+  return (
+    <div className="grid gap-4">
+      <p className="m-0 text-[14px] text-muted">Tối đa 256 KB mỗi skill. Skill chung từ base image chỉ đọc.</p>
+      {draft.skills.map((s, i) => (
+        <section key={i} className="rounded-inner border border-line">
+          <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2">
+            <p className="m-0"><Mono>{s.name || '(chưa đặt tên)'}</Mono> <span className="text-[14px] text-muted">{s.source === 'base' ? 'chung từ base · chỉ đọc' : 'riêng Agent'}</span>
+              {s.source === 'agent' && baseNames.includes(s.name) && <span className="text-[14px] text-warn"> · thay skill chung cùng tên</span>}</p>
+            {s.source === 'agent' && (
+              <span className="inline-flex gap-1">
+                <IconButton size="sm" tone="ghost" icon="edit" label={`Sửa skill ${s.name}`} onClick={() => setOpen(open === i ? null : i)} />
+                <IconButton size="sm" tone="ghost" icon="trash" label={`Xóa skill ${s.name}`} onClick={() => update(d => { d.skills.splice(i, 1); return d })} />
+              </span>
+            )}
+          </div>
+          {s.source === 'agent' && open === i && (
+            <div className="grid gap-2 border-t border-rule p-4">
+              <TextInput aria-label="Tên skill" value={s.name} onChange={e => update(d => { d.skills[i].name = e.target.value; return d })} className="font-mono" />
+              <TextArea aria-label={`Nội dung skill ${s.name}`} rows={8} value={s.content} onChange={e => update(d => { d.skills[i].content = e.target.value; return d })} />
+              <p className="m-0 text-[14px] text-muted tabular-nums">{(new Blob([s.content]).size / 1024).toFixed(1)} / 256 KB</p>
+            </div>
+          )}
+        </section>
+      ))}
+      <Button className="justify-self-start" onClick={() => { update(d => { d.skills.push({ name: 'skill-moi', source: 'agent', content: '# Skill mới\n\nMô tả kỹ năng.\n' }); return d }); setOpen(draft.skills.length) }}><Icon name="plus" />Thêm skill riêng</Button>
+    </div>
+  )
+}
+
+/** Xem trước Markdown tối giản: tiêu đề, danh sách, đoạn. Chỉ để đọc thử persona; không render HTML từ nội dung. */
+function MarkdownPreview({ text }) {
+  return (
+    <div className="rounded-inner border border-line p-5 text-[15px] leading-7">
+      {text.split('\n').map((l, i) => l.startsWith('# ') ? <h3 key={i} className="m-0 mb-2 text-[18px] font-medium">{l.slice(2)}</h3>
+        : l.startsWith('- ') ? <p key={i} className="m-0 pl-4 before:mr-2 before:content-['•']">{l.slice(2)}</p>
+          : l.trim() ? <p key={i} className="m-0">{l}</p> : <div key={i} className="h-2" />)}
+    </div>
+  )
+}

@@ -1,0 +1,12 @@
+node_modules/
+dist/
+
+# Tài liệu nội bộ và tham chiếu: không đưa lên repo public
+Dashboard/
+Z.ai Overview/
+víd/
+.qa/
+AOC-BA.md
+DASHBOARD-DESIGN.md
+CLAUDE.md
+.claude/

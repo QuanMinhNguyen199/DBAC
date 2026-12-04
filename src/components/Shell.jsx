@@ -1,0 +1,266 @@
+import { useEffect, useId, useState, useTransition } from 'react'
+import { Avatar, Button as MButton, Combobox, FloatingIndicator, Indicator, Popover, TextInput, Tooltip, UnstyledButton, useCombobox } from '@mantine/core'
+import { ROLES, cx, includesText } from '../lib.js'
+import { MONITOR_ROUTES, SCENARIOS, useApp } from '../store.jsx'
+import { ListToolbar } from '../screens/Agents.jsx'
+import { BotStatus, Icon, IconButton, SLIDE_MS, Select, Tabs, useKeepInView } from './ui.jsx'
+
+/* Workspace chính trên thanh trên; các workspace phụ nằm trong “Thêm” (quyết định người dùng 04/12/2026). */
+const NAV = [
+  { id: 'overview', label: 'Giám sát', match: MONITOR_ROUTES },
+  { id: 'agent', label: 'Agent', match: ['agent'] },
+  { id: 'assistants', label: 'Trợ lý', match: ['assistants', 'assistant', 'onboard'] },
+  { id: 'upgrade', label: 'Cấu hình & Upgrade', match: ['upgrade'] },
+]
+const MORE = [
+  { id: 'playground', label: 'Playground', icon: 'chat', desc: 'Thử phiên bản trên sandbox' },
+  { id: 'mcp', label: 'MCP', icon: 'plug', desc: 'Sức khỏe và phạm vi ảnh hưởng' },
+  { id: 'keys', label: 'Khóa riêng', icon: 'key', desc: 'Có/thiếu khóa theo cán bộ' },
+  { id: 'hkd', label: 'HKD', icon: 'box', desc: 'Pod và sổ chỗ hộ kinh doanh' },
+]
+
+/** Trạng thái thành phần suy từ nguồn dữ liệu hiện có; không viết cứng “Hệ thống ổn định”. */
+export function systemComponents(sources) {
+  return [
+    { name: 'AOC API và DB', ok: true },
+    { name: 'Prometheus: trạng thái Agent', ok: sources.metrics === 'ok' },
+    { name: 'Prometheus: bộ nhớ dài hạn', ok: sources.memory === 'ok' },
+    { name: 'Nhật ký thao tác', ok: sources.log === 'ok' },
+    { name: 'Harbor: phiên bản image', ok: sources.harbor === 'ok' },
+    { name: 'Git/GitLab: nhánh và pipeline', ok: sources.git === 'ok' },
+    { name: 'Probe MCP', ok: sources.mcp === 'ok' },
+  ]
+}
+
+/** Chế độ demo: nằm trong panel Cài đặt, tách khỏi control sản phẩm thật (đặc tả §15). */
+export function DemoControls() {
+  const { scenario, setScenario, role, setRole } = useApp()
+  return (
+    <div className="grid gap-3">
+      {[
+        ['Trạng thái mẫu', scenario, setScenario, SCENARIOS],
+        ['Vai trò', role, setRole, Object.fromEntries(Object.entries(ROLES).map(([k, r]) => [k, `${r.label} (${r.account})`]))],
+      ].map(([label, value, set, options]) => (
+        <Select key={label} label={label} visibleLabel value={value} onChange={e => set(e.target.value)} className="w-full"
+          data={Object.entries(options).map(([v, l]) => ({ value: v, label: l }))} />
+      ))}
+    </div>
+  )
+}
+
+/* ---------- Tìm trợ lý toàn cục (Mantine Combobox): gợi ý và mở chi tiết, không đổi trang sau mỗi ký tự ---------- */
+
+function GlobalSearch({ inputRef }) {
+  const { bots, openPanel } = useApp()
+  const [query, setQuery] = useState('')
+  const combobox = useCombobox({ onDropdownClose: () => combobox.resetSelectedOption() })
+  const matches = query.trim() ? bots.filter(b => includesText(`${b.name} ${b.account}`, query)).slice(0, 6) : []
+  useEffect(() => { combobox.selectFirstOption() }, [query]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  return (
+    <div className="order-[99] min-w-0 basis-full sm:order-none sm:flex-1 sm:basis-0 lg:max-w-[320px]">
+      <Combobox store={combobox} onOptionSubmit={key => { openPanel('bot', key); combobox.closeDropdown() }} transitionProps={{ transition: 'pop-top-left', duration: 160 }}
+        radius="lg" shadow="lg">
+        <Combobox.Target>
+          <TextInput ref={inputRef} aria-label="Tìm trợ lý" placeholder="Tìm trợ lý" autoComplete="off" value={query}
+            leftSection={<Icon name="search" />} rightSectionWidth={64}
+            rightSection={<kbd className="hidden rounded-md border border-line px-1.5 font-sans text-[12px] whitespace-nowrap text-muted md:inline">Ctrl K</kbd>}
+            onChange={e => { setQuery(e.currentTarget.value); combobox.openDropdown() }}
+            onFocus={() => combobox.openDropdown()} onBlur={() => combobox.closeDropdown()}
+            onKeyDown={e => { if (e.key === 'Escape' && !combobox.dropdownOpened) setQuery('') }}
+            classNames={{ input: '!bg-surface/85' }} />
+        </Combobox.Target>
+        <Combobox.Dropdown hidden={!query.trim()} className="p-1.5">
+          <Combobox.Options aria-label="Trợ lý phù hợp">
+            {matches.map(b => (
+              <Combobox.Option key={b.key} value={b.key} className="flex items-center justify-between gap-3 rounded-inner px-3 py-2">
+                <span className="min-w-0">
+                  <span className="block truncate text-[15px] font-medium">{b.name}</span>
+                  <span className="block truncate text-[14px] text-muted">{b.account}</span>
+                </span>
+                <BotStatus status={b.status} />
+              </Combobox.Option>
+            ))}
+            {!matches.length && <Combobox.Empty className="px-3 py-2 text-[14px]">Không có trợ lý phù hợp</Combobox.Empty>}
+          </Combobox.Options>
+        </Combobox.Dropdown>
+      </Combobox>
+      <span role="status" className="sr-only">{query.trim() ? `${matches.length} trợ lý phù hợp` : ''}</span>
+    </div>
+  )
+}
+
+/* ---------- Thanh trên ---------- */
+
+const PILL = 'press inline-flex h-[42px] flex-none items-center gap-2 rounded-control bg-surface px-4 text-[14px] shadow-[inset_0_0_0_1px_var(--color-line)] hover:bg-hover'
+const NAV_LINK = 'flex h-9 items-center gap-2 rounded-control px-4 text-[14px] whitespace-nowrap pointer-coarse:h-10'
+
+/** “Thêm”: disclosure (Mantine Popover, nút + danh sách liên kết), không phải menu ứng dụng; Esc hoặc bấm ra ngoài để đóng. */
+function MoreMenu({ buttonRef }) {
+  const { tab, changeTab } = useApp()
+  const [open, setOpen] = useState(false)
+  const listId = useId()
+  const current = MORE.find(m => m.id === tab)
+  return (
+    <Popover opened={open} onChange={setOpen} position="bottom-end" offset={8} radius="lg" shadow="lg" withRoles={false} returnFocus
+      transitionProps={{ transition: 'pop-top-right', duration: 160 }}>
+      <Popover.Target>
+        <button ref={buttonRef} type="button" aria-expanded={open} aria-controls={listId} data-current={current ? '' : undefined}
+          onClick={() => setOpen(o => !o)} onKeyDown={e => e.key === 'Escape' && setOpen(false)}
+          className={cx(NAV_LINK, 'nav-link relative z-[1] flex-none text-ink', !current && 'hover:bg-hover')}>
+          {current ? current.label : 'Thêm'}<Icon name="down" className={cx('size-4 transition-transform duration-150', open && 'rotate-180')} />
+        </button>
+      </Popover.Target>
+      <Popover.Dropdown className="w-64 p-1.5">
+        <ul id={listId} className="m-0 list-none p-0">
+          {MORE.map(m => (
+            <li key={m.id}>
+              <a href={`#/${m.id}`} aria-current={tab === m.id ? 'page' : undefined} onClick={e => { e.preventDefault(); setOpen(false); changeTab(m.id) }}
+                className={cx('flex items-center gap-3 rounded-inner px-3 py-2.5 text-[15px] font-medium transition-colors duration-150 hover:bg-hover', tab === m.id && 'bg-hover')}>
+                <span aria-hidden="true" className="grid size-9 place-items-center rounded-full bg-hover"><Icon name={m.icon} /></span>{m.label}
+              </a>
+            </li>
+          ))}
+        </ul>
+      </Popover.Dropdown>
+    </Popover>
+  )
+}
+
+/**
+ * Điều hướng trang: link có aria-current, giữ thứ tự Tab (guide navbar).
+ * Nền đậm của mục đang mở là một FloatingIndicator trượt ngang sang mục mới; hàng cuộn ngang trên màn hẹp
+ * nên chỉ báo nằm trong lớp con cuộn cùng các mục.
+ */
+function NavBar() {
+  const { tab, changeTab } = useApp()
+  const [parent, setParent] = useState(null)
+  const [refs, setRefs] = useState({})
+  const setRef = id => node => { refs[id] = node; setRefs(refs) }
+  const routeId = NAV.find(i => i.match.includes(tab))?.id ?? (MORE.some(m => m.id === tab) ? 'more' : null)
+  // Nền viên trượt ngay khi bấm; trang mới vẽ trong transition. Nếu người dùng hủy rời trang, quay về mục cũ.
+  const [pending, start] = useTransition()
+  const [optimistic, setOptimistic] = useState(routeId)
+  const currentId = pending ? optimistic : routeId
+  const scroller = useKeepInView('[aria-current="page"], [data-current]', [currentId])
+  return (
+    <nav aria-label="Điều hướng chính" className="order-last flex w-full min-w-0 items-center rounded-control bg-surface/85 p-1 shadow-[inset_0_0_0_1px_var(--color-line)] lg:order-none lg:ml-auto lg:w-auto">
+      <div ref={scroller} className="tabs-scroll min-w-0 flex-1">
+        <div ref={setParent} className="relative flex w-max items-center gap-1">
+          <ul className="m-0 flex list-none gap-1 p-0">
+            {NAV.map(item => {
+              const current = item.id === currentId
+              return (
+                <li key={item.id} className="flex-none">
+                  <a ref={setRef(item.id)} href={`#/${item.id}`} aria-current={current ? 'page' : undefined}
+                    onClick={e => { e.preventDefault(); if (tab !== item.id) { setOptimistic(item.id); start(() => changeTab(item.id)) } }}
+                    className={cx(NAV_LINK, 'nav-link relative z-[1] text-ink', !current && 'hover:bg-hover')}>
+                    {item.label}
+                  </a>
+                </li>
+              )
+            })}
+          </ul>
+          <MoreMenu buttonRef={setRef('more')} />
+          <FloatingIndicator aria-hidden="true" target={currentId ? refs[currentId] : null} parent={parent} className="nav-indicator" transitionDuration={SLIDE_MS} />
+        </div>
+      </div>
+    </nav>
+  )
+}
+
+export function Topbar({ searchRef }) {
+  const { tab, changeTab, openPanel, counts, sources, role } = useApp()
+  const failing = systemComponents(sources).some(c => !c.ok)
+  const r = ROLES[role]
+  return (
+    <header className="flex flex-wrap items-center gap-3 px-4 pt-4 md:px-6 lg:flex-nowrap lg:px-8 lg:pt-6">
+      <a href="#/overview" onClick={e => { e.preventDefault(); changeTab('overview') }} className={cx(PILL, 'gap-2.5 font-semibold')}>
+        <span aria-hidden="true" className="size-2.5 rounded-full bg-action" />AOC
+      </a>
+      <GlobalSearch inputRef={searchRef} />
+
+      <NavBar />
+
+      <div className="ml-auto flex items-center gap-2 lg:ml-0">
+        <MButton variant="default" radius="xl" size="md" onClick={() => openPanel('settings', 'all')} aria-label={failing ? 'Cài đặt, có nguồn dữ liệu chưa phản hồi' : 'Cài đặt'}
+          leftSection={<Icon name="settings" />} classNames={{ root: '!hidden font-normal sm:!inline-block' }}
+          rightSection={failing ? <span aria-hidden="true" className="size-2 rounded-full bg-warn" /> : null}>
+          Cài đặt
+        </MButton>
+        <IconButton icon="settings" label={failing ? 'Cài đặt, có nguồn dữ liệu chưa phản hồi' : 'Cài đặt'} onClick={() => openPanel('settings', 'all')} className="!size-[42px] sm:!hidden" />
+        <Tooltip label="Thao tác lỗi">
+          <Indicator label={counts.failed} disabled={!counts.failed} size={18} offset={4} color="var(--color-neg)" classNames={{ indicator: '!text-white text-[11px] font-semibold tabular-nums' }}>
+            <UnstyledButton onClick={() => changeTab('activity', { status: 'failed' })} aria-label={`Thao tác lỗi: ${counts.failed}`}
+              className="press grid size-[42px] place-items-center rounded-full bg-surface shadow-[inset_0_0_0_1px_var(--color-line)] hover:bg-hover">
+              <Icon name="bell" />
+            </UnstyledButton>
+          </Indicator>
+        </Tooltip>
+        <Tooltip label={`${r.account} · ${r.label}`}>
+          <Avatar radius="xl" size={42} className="theme-dark" classNames={{ placeholder: '!bg-ground !text-ink text-[14px] font-medium' }} tabIndex={0}
+            aria-label={`Tài khoản ${r.account}, vai trò ${r.label}`}>{r.account.slice(0, 2).toUpperCase()}</Avatar>
+        </Tooltip>
+      </div>
+    </header>
+  )
+}
+
+/* ---------- Tiêu đề trang ---------- */
+
+/** Trang danh sách trùng tên mục điều hướng: không lặp tiêu đề lớn, chỉ giữ h1 cho trình đọc màn hình. */
+export const SrTitle = ({ title }) => <h1 className="sr-only">{title}</h1>
+
+export function PageTitle({ title, meta, children, eyebrow }) {
+  return (
+    <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
+      <div className="min-w-0">
+        {eyebrow}
+        <h1 className="m-0 text-[28px] leading-[1.2] font-normal tracking-[-0.02em] md:text-[32px]">{title}</h1>
+        {meta && <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[14px] text-muted">{meta}</div>}
+      </div>
+      {children && <div className="flex flex-wrap items-center gap-2">{children}</div>}
+    </div>
+  )
+}
+
+/** Thời điểm snapshot + nút làm mới dạng icon, dùng chung cho các trang giám sát. */
+export function Freshness() {
+  const { snapshot, refresh, refreshing, sources, loading } = useApp()
+  const stale = sources.metrics !== 'ok'
+  return (
+    <>
+      <span aria-live="polite" className="hidden sm:inline">Dữ liệu mẫu · {loading || refreshing ? 'Đang cập nhật…' : stale ? `Lần đo tốt gần nhất ${snapshot}` : `Cập nhật ${snapshot}`}</span>
+      <IconButton size="sm" tone="ghost" icon="refresh" label={refreshing ? 'Đang làm mới' : 'Làm mới số liệu'} onClick={refresh} disabled={refreshing}
+        className={cx(refreshing && '[&_svg]:animate-spin')} />
+    </>
+  )
+}
+
+/** Khung Giám sát: tiêu đề + 4 tab trong trang (D01–D04). Bộ lọc chung của Agent/Bộ nhớ đứng yên, chỉ bảng trượt. */
+export function MonitorLayout({ children }) {
+  const { tab, changeTab } = useApp()
+  const toolbar = tab === 'agents' ? <ListToolbar sortOptions={['attention', 'name', 'usage']} defaultSort="attention" />
+    : tab === 'memory' ? <ListToolbar sortOptions={['usage', 'name']} defaultSort="usage" /> : null
+  return (
+    <>
+      <h1 className="sr-only">Giám sát trợ lý</h1>
+      <Tabs label="Giám sát" value={tab} onChange={id => changeTab(id)} panelTop={toolbar} asideInline
+        aside={<div className="flex items-center gap-1 text-[14px] text-muted"><Freshness /></div>} tabs={[
+        { id: 'overview', label: 'Tổng quan' },
+        { id: 'agents', label: 'Agent' },
+        { id: 'memory', label: 'Bộ nhớ dài hạn' },
+        { id: 'activity', label: 'Hoạt động' },
+      ]}>{children}</Tabs>
+    </>
+  )
+}
+
+export function Toast() {
+  const { message } = useApp()
+  return (
+    <div role="status" aria-live="polite" className="pointer-events-none fixed inset-x-0 bottom-6 z-50 flex justify-center px-4">
+      {message && <p key={message} className="motion-toast theme-dark m-0 max-w-[560px] rounded-[20px] bg-ground px-5 py-3 text-[15px] text-ink shadow-[0_16px_40px_-12px_rgb(6_13_32/0.35)]">{message}</p>}
+    </div>
+  )
+}

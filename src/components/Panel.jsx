@@ -1,0 +1,371 @@
+import { useEffect, useRef } from 'react'
+import { Drawer } from '@mantine/core'
+import { useMediaQuery } from '@mantine/hooks'
+import { ONBOARD_STEPS } from '../data.js'
+import { useApp, runningEventFor, eventsFor } from '../store.jsx'
+import { BOT_STATUS, MEMORY_LEVELS, ROLES, cx, eventTime, formatGib, memoryLevelOf, usedGib } from '../lib.js'
+import { eventNote } from '../screens/Activity.jsx'
+import { DemoControls, systemComponents } from './Shell.jsx'
+import { McpDetail } from '../screens/Mcp.jsx'
+import { HouseholdDetail } from '../screens/Hkd.jsx'
+import { BotStatus, Button, CopyButton, Icon, IconButton, MemoryLevel, MemoryMeter, Mono, ResultStatus, StatusText } from './ui.jsx'
+
+/* ---------- Khung nội dung ---------- */
+
+function Section({ title, children }) {
+  return (
+    <section className="border-t border-rule px-5 py-4 md:px-6">
+      <h3 className="m-0 mb-2 text-[14px] font-normal text-muted">{title}</h3>
+      {children}
+    </section>
+  )
+}
+
+function Head({ eyebrow, title, sub, children }) {
+  const ref = useRef(null)
+  useEffect(() => { ref.current?.focus({ preventScroll: true }) }, [title])
+  return (
+    <div className="px-5 pt-2 pb-4 md:px-6">
+      {eyebrow && <p className="m-0 text-[14px] text-muted">{eyebrow}</p>}
+      <h2 id="panel-title" ref={ref} tabIndex={-1} data-autofocus className="m-0 text-[28px] leading-9 font-normal tracking-[-0.02em] outline-none">{title}</h2>
+      {sub && <p className="m-0 mt-0.5 text-[14px] text-muted">{sub}</p>}
+      {children}
+    </div>
+  )
+}
+
+const Note = ({ children }) => <p className="m-0 text-[14px] text-muted">{children}</p>
+const ViewOnly = () => <Note>Tài khoản của bạn chỉ có quyền xem.</Note>
+
+function Technical({ rows }) {
+  const text = rows.map(([k, v]) => `${k}: ${v}`).join('\n')
+  return (
+    <details className="group border-t border-rule px-5 py-4 md:px-6">
+      <summary className="flex cursor-pointer list-none items-center gap-2 text-[15px] font-medium">
+        <Icon name="chevron" className="size-4 transition-transform duration-150 group-open:rotate-90" />Thông tin kỹ thuật
+      </summary>
+      <div className="mt-3 flex items-start gap-3">
+        <dl className="m-0 grid min-w-0 flex-1 grid-cols-[96px_minmax(0,1fr)] gap-x-3 gap-y-1.5 text-[14px]">
+          {rows.flatMap(([k, v]) => [<dt key={`${k}t`} className="text-muted">{k}</dt>, <dd key={`${k}d`} className="m-0 min-w-0"><Mono>{v}</Mono></dd>])}
+        </dl>
+        <CopyButton text={text} label="Sao chép thông tin kỹ thuật" />
+      </div>
+    </details>
+  )
+}
+
+function EventList({ list }) {
+  const { openPanel } = useApp()
+  if (!list.length) return <Note>Chưa có thao tác nào trong 24 giờ qua.</Note>
+  return (
+    <ul className="-mx-2 m-0 list-none p-0">
+      {list.map(e => (
+        <li key={e.id}>
+          <button type="button" onClick={() => openPanel('event', e.id)} className="flex min-h-12 w-full items-center gap-3 rounded-inner px-2 py-1.5 text-left hover:bg-hover">
+            <span className="min-w-0 flex-1">
+              <span className="block text-[15px] font-medium">{e.action}</span>
+              <span className="block truncate text-[14px] text-muted">{eventTime(e)} · {e.actor}</span>
+            </span>
+            <ResultStatus status={e.status} />
+          </button>
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+/* ---------- D05: chi tiết trợ lý ---------- */
+
+function BotView({ id }) {
+  const { bots, fleet, events, can, openPanel, sources, snapshot, goFromPanel } = useApp()
+  const bot = bots.find(b => b.key === id) ?? fleet.find(b => b.key === id)
+  if (!bot) return <Head title="Không tìm thấy trợ lý" sub="Trợ lý này không có trong dữ liệu hiện tại." />
+  const running = runningEventFor(events, bot.key)
+  const slug = bot.account.replace(/[^a-z0-9]+/gi, '-').toLowerCase()
+  const level = memoryLevelOf(bot.memory)
+
+  return (
+    <>
+      <Head eyebrow="Trợ lý" title={bot.name} sub={bot.account}>
+        <Button size="sm" className="mt-3" onClick={() => goFromPanel('assistant', { id: bot.key })}>Mở trang chi tiết<Icon name="arrow" /></Button>
+      </Head>
+      <Section title="Trạng thái">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <BotStatus status={bot.status} />
+          <span className="text-[14px] text-muted">
+            {bot.status === 'unknown' ? (sources.metrics !== 'ok' ? `Chưa lấy được số liệu. Lần đo thành công gần nhất lúc ${snapshot}.` : 'Prometheus không trả đủ dữ liệu để kết luận.')
+              : bot.status === 'off' ? `DB xác nhận đã tắt lúc ${bot.measuredAt}` : `Đo lúc ${bot.measuredAt}`}
+          </span>
+        </div>
+        {bot.status === 'unknown' && <p className="m-0 mt-2 text-[14px]">Chưa có số liệu không có nghĩa là trợ lý đã ngừng hoạt động.</p>}
+      </Section>
+
+      {bot.status === 'inactive' && (
+        <Section title="Việc cần làm">
+          {running ? (
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-inner bg-run-bg px-4 py-3 text-run">
+              <span className="text-[15px]">Đang có thao tác {running.action} từ {eventTime(running)}</span>
+              <Button size="sm" onClick={() => openPanel('event', running.id)}>Xem tiến trình</Button>
+            </div>
+          ) : (
+            <div className="flex flex-col gap-3">
+              <div className="flex flex-wrap gap-2">
+                {can.act && <Button variant="primary" onClick={() => openPanel('confirm', bot.key)}><Icon name="wrench" />Repair</Button>}
+                <Button onClick={() => openPanel('report', bot.key)}>Chuẩn bị báo DevOps</Button>
+              </div>
+              {!can.act && <ViewOnly />}
+            </div>
+          )}
+        </Section>
+      )}
+
+      <Section title="Agent và phiên bản">
+        <button type="button" onClick={() => goFromPanel('agent', { id: bot.agent, version: bot.version })} className="m-0 text-left text-[15px] hover:underline underline-offset-4"><Mono className="text-[14px]">{bot.agent}</Mono> · <Mono className="text-[14px] text-muted">{bot.version}</Mono></button>
+      </Section>
+
+      <Section title="Bộ nhớ dài hạn">
+        {bot.memory === null ? <Note>Chưa lấy được dung lượng bộ nhớ.</Note> : (
+          <>
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <span className="text-[15px] tabular-nums"><span className="font-medium">{formatGib(usedGib(bot))}</span> / {formatGib(bot.capacityGib)} GiB</span>
+              {level !== 'normal' ? <MemoryLevel memory={bot.memory} /> : <span className="text-[14px] text-muted">{MEMORY_LEVELS.normal.label}</span>}
+            </div>
+            <div className="mt-2"><MemoryMeter memory={bot.memory} wide /></div>
+          </>
+        )}
+      </Section>
+
+      <Section title="Thao tác gần đây"><EventList list={eventsFor(events, bot.key)} /></Section>
+
+      <Technical rows={[['Pod', `openclaw-agent-${slug}-0`], ['PVC', `data-openclaw-agent-${slug}-0`], ['Image', `openclaw:${bot.version}`], ['Nguồn', 'Tên kỹ thuật mô phỏng']]} />
+    </>
+  )
+}
+
+/* ---------- Xác nhận Repair: đúng trợ lý, phạm vi, cảnh báo gián đoạn, không đổi phiên bản ---------- */
+
+function ConfirmRepair({ id }) {
+  const { bots, events, can, role, requestRepair, panelBack, closePanel, drawer, openPanel } = useApp()
+  const bot = bots.find(b => b.key === id)
+  if (!bot) return <Head title="Không tìm thấy trợ lý" />
+  const running = runningEventFor(events, bot.key)
+  const cancel = (drawer?.length ?? 0) > 1 ? panelBack : closePanel
+  return (
+    <>
+      <Head eyebrow="Xác nhận thao tác" title={`Repair trợ lý ${bot.name}?`} />
+      <Section title="Phạm vi">
+        <dl className="m-0 grid grid-cols-[112px_1fr] gap-x-3 gap-y-1.5 text-[15px]">
+          <dt className="text-muted">Trợ lý</dt><dd className="m-0">{bot.name} ({bot.account})</dd>
+          <dt className="text-muted">Agent</dt><dd className="m-0"><Mono className="text-[14px]">{bot.agent}</Mono></dd>
+          <dt className="text-muted">Phiên bản</dt><dd className="m-0"><Mono className="text-[14px]">{bot.version}</Mono> · giữ nguyên</dd>
+        </dl>
+      </Section>
+      <Section title="Lưu ý">
+        <ul className="m-0 list-disc space-y-1 pl-5 text-[15px]">
+          <li>Repair khởi tạo lại trợ lý này. Trợ lý có thể tạm ngừng trả lời trong lúc khôi phục.</li>
+          <li>Không chọn phiên bản mới và không ảnh hưởng trợ lý khác.</li>
+        </ul>
+      </Section>
+      <div className="flex flex-wrap gap-2 border-t border-rule px-5 py-4 md:px-6">
+        {!can.act ? <ViewOnly />
+          : running ? (
+            <>
+              <p className="m-0 w-full text-[15px]">Đang có thao tác {running.action} từ {eventTime(running)}. Chờ thao tác này kết thúc trước khi gửi yêu cầu mới.</p>
+              <Button onClick={() => openPanel('event', running.id)}>Xem tiến trình</Button>
+            </>
+          ) : <Button variant="primary" onClick={() => requestRepair(bot, ROLES[role].account)}>Gửi yêu cầu Repair</Button>}
+        <Button variant="ghost" onClick={cancel}>Hủy</Button>
+      </div>
+    </>
+  )
+}
+
+/* ---------- D06: chi tiết thao tác ---------- */
+
+function Steps({ event }) {
+  const failed = event.status === 'failed', running = event.status === 'pending'
+  return (
+    <ol className="m-0 list-none p-0">
+      {ONBOARD_STEPS.map(([title, code], i) => {
+        const state = i < event.step || (!failed && !running) ? 'done' : i === event.step ? (failed ? 'failed' : 'current') : 'wait'
+        return (
+          <li key={code} className="flex gap-3 py-2">
+            <span aria-hidden="true" className={cx('mt-0.5 grid size-5 flex-none place-items-center rounded-full text-[12px] font-bold',
+              state === 'done' && 'bg-pos text-on-accent', state === 'failed' && 'bg-neg text-on-accent', state === 'current' && 'border-2 border-run', state === 'wait' && 'border border-control')}>
+              {state === 'done' ? <Icon name="check" className="size-3.5" /> : state === 'failed' ? '!' : ''}
+            </span>
+            <div className="min-w-0 flex-1">
+              <p className={cx('m-0 text-[15px]', state === 'wait' && 'text-muted', state !== 'wait' && 'font-medium')}>
+                {title}<span className="sr-only"> · {{ done: 'xong', failed: 'lỗi', current: 'đang chạy', wait: 'chưa chạy' }[state]}</span>
+              </p>
+              <Mono className="text-muted">{code}</Mono>
+              {state === 'failed' && event.error && <p className="m-0 mt-1 text-[14px] text-neg">{event.error}</p>}
+            </div>
+            <span className="text-[14px] text-muted">{{ done: 'Xong', failed: 'Dừng ở đây', current: 'Đang chạy', wait: '' }[state]}</span>
+          </li>
+        )
+      })}
+    </ol>
+  )
+}
+
+function EventView({ id }) {
+  const { events, bots, can, role, rerunEvent, openPanel, batches, goFromPanel } = useApp()
+  const e = events.find(x => x.id === id)
+  if (!e) return <Head title="Không tìm thấy thao tác" />
+  const related = e.bots.map(k => bots.find(b => b.key === k)).filter(Boolean)
+  const prev = e.retryOf && events.find(x => x.id === e.retryOf)
+  const next = e.retriedBy && events.find(x => x.id === e.retriedBy)
+  const hasSteps = e.step !== undefined
+
+  return (
+    <>
+      <Head eyebrow={`Thao tác · ${eventTime(e)}`} title={`${e.action} · ${e.target}`}>
+        <div className="mt-2 flex flex-wrap items-center gap-2">
+          <ResultStatus status={e.status} />
+          {hasSteps && e.status !== 'success' && <span className="text-[14px] text-muted">Bước {e.step + 1}/{ONBOARD_STEPS.length}</span>}
+        </div>
+      </Head>
+      <Section title="Thông tin">
+        <dl className="m-0 grid grid-cols-[112px_1fr] gap-x-3 gap-y-1.5 text-[15px]">
+          <dt className="text-muted">Người làm</dt><dd className="m-0">{e.actor}</dd>
+          <dt className="text-muted">Bắt đầu</dt><dd className="m-0 tabular-nums">{eventTime(e)}</dd>
+          <dt className="text-muted">Kết thúc</dt><dd className="m-0 tabular-nums">{e.endedAt ?? 'Chưa kết thúc'}</dd>
+          <dt className="text-muted">Mô tả</dt><dd className="m-0">{eventNote(e, events)}</dd>
+        </dl>
+        {(related.length > 0 || prev || next || batches[e.id]) && (
+          <div className="mt-3 flex flex-wrap gap-2">
+            {related.map(b => <Button key={b.key} size="sm" onClick={() => openPanel('bot', b.key)}>Mở trợ lý {b.name}</Button>)}
+            {prev && <Button size="sm" onClick={() => openPanel('event', prev.id)}>Xem lần lỗi {eventTime(prev)}</Button>}
+            {next && <Button size="sm" onClick={() => openPanel('event', next.id)}>Xem lần chạy lại {eventTime(next)}</Button>}
+            {batches[e.id] && <Button size="sm" variant="dark" onClick={() => goFromPanel('upgrade', { mode: e.id })}>Kết quả từng trợ lý<Icon name="arrow" /></Button>}
+          </div>
+        )}
+      </Section>
+
+      <Section title="Tiến trình">
+        {hasSteps ? <Steps event={e} /> : (
+<p className="m-0 text-[15px]">{e.detail}</p>
+        )}
+      </Section>
+
+      {e.status === 'failed' && !next && (
+        <Section title="Xử lý">
+          {can.act ? (
+            <>
+              <p className="m-0 mb-3 text-[15px]">Chạy lại toàn bộ {e.action}. Lần lỗi này vẫn giữ trong nhật ký.</p>
+              <Button variant="primary" onClick={() => rerunEvent(e, ROLES[role].account)}>Chạy lại {e.action}</Button>
+            </>
+          ) : <ViewOnly />}
+        </Section>
+      )}
+
+      <Technical rows={[['Mã thao tác', e.id], ['Workflow', `${e.action.toLowerCase().replace(/\s+/g, '-')}-${e.id}`], ['Trạng thái gốc', e.status]]} />
+    </>
+  )
+}
+
+/* ---------- Báo DevOps: chỉ chuẩn bị và sao chép ---------- */
+
+function ReportView({ id }) {
+  const { bots, events, snapshot } = useApp()
+  const bot = bots.find(b => b.key === id)
+  if (!bot) return <Head title="Không tìm thấy trợ lý" />
+  const last = eventsFor(events, bot.key)[0]
+  const text = [
+    `AOC · Trợ lý ${BOT_STATUS[bot.status].toLowerCase()}`,
+    `Trợ lý: ${bot.name} (${bot.account})`,
+    `Agent: ${bot.agent} · phiên bản ${bot.version}`,
+    `Đo lúc: ${bot.measuredAt}, snapshot ${snapshot}`,
+    last ? `Thao tác gần nhất: ${last.action} ${eventTime(last)}, ${last.status}` : 'Thao tác gần nhất: chưa có',
+    'Nguồn: dữ liệu minh họa',
+  ].join('\n')
+  return (
+    <>
+      <Head eyebrow="Báo DevOps" title={`Thông tin sự cố · ${bot.name}`} />
+      <Section title="Nội dung để gửi">
+        <div className="relative">
+          <pre className="m-0 overflow-x-auto rounded-inner border border-line bg-ground py-3 pr-14 pl-4 font-mono text-[14px] leading-6 whitespace-pre-wrap [overflow-wrap:anywhere]">{text}</pre>
+          <CopyButton text={text} label="Sao chép nội dung" className="!absolute top-2 right-2" />
+        </div>
+        <p className="m-0 mt-3 text-[14px] text-muted">Chỉ chuẩn bị nội dung, chưa gửi trực tiếp.</p>
+      </Section>
+    </>
+  )
+}
+
+function SystemView() {
+  const { sources, snapshot } = useApp()
+  return (
+    <>
+      <Head title="Trạng thái hệ thống" sub={`Theo lần kiểm tra lúc ${snapshot}`} />
+      <Section title="Thành phần">
+        <ul className="m-0 list-none p-0">
+          {systemComponents(sources).map(c => (
+            <li key={c.name} className="flex min-h-11 items-center justify-between gap-3 border-b border-rule last:border-0">
+              <span className="text-[15px]">{c.name}</span>
+              <StatusText tone={c.ok ? 'quiet' : 'warn'} icon={c.ok ? 'check' : 'alert'}>{c.ok ? 'Đang phản hồi' : 'Chưa phản hồi'}</StatusText>
+            </li>
+          ))}
+        </ul>
+      </Section>
+    </>
+  )
+}
+
+/** Cài đặt: chế độ demo (trạng thái mẫu, bảng màu, vai trò) và trạng thái hệ thống, thay khối demo ở sidebar cũ. */
+function SettingsView() {
+  const { sources, snapshot } = useApp()
+  return (
+    <>
+      <Head title="Cài đặt" sub={`Dữ liệu minh họa · kiểm tra lúc ${snapshot}`} />
+      <Section title="Chế độ demo"><DemoControls /></Section>
+      <Section title="Trạng thái hệ thống">
+        <ul className="m-0 list-none p-0">
+          {systemComponents(sources).map(c => (
+            <li key={c.name} className="flex min-h-11 items-center justify-between gap-3 border-b border-rule last:border-0">
+              <span className="text-[15px]">{c.name}</span>
+              <StatusText tone={c.ok ? 'quiet' : 'warn'} icon={c.ok ? 'check' : 'alert'}>{c.ok ? 'Đang phản hồi' : 'Chưa phản hồi'}</StatusText>
+            </li>
+          ))}
+        </ul>
+      </Section>
+    </>
+  )
+}
+
+const McpView = ({ id }) => <McpDetail id={id} Section={Section} Head={Head} />
+const HouseholdView = ({ id }) => <HouseholdDetail id={id} Section={Section} Head={Head} />
+const VIEWS = { bot: BotView, confirm: ConfirmRepair, event: EventView, report: ReportView, system: SystemView, settings: SettingsView, mcp: McpView, household: HouseholdView }
+const BACK_LABEL = { bot: 'Quay lại trợ lý', event: 'Quay lại thao tác', confirm: 'Quay lại', report: 'Quay lại', system: 'Quay lại', settings: 'Quay lại', mcp: 'Quay lại MCP', household: 'Quay lại hộ' }
+
+/* ---------- Panel (Mantine Drawer): trượt từ phải, một lớp duy nhất, Esc/bấm ngoài để đóng, trả focus về chỗ mở ---------- */
+
+export default function Panel() {
+  const { drawer, closePanel, panelBack } = useApp()
+  const wide = useMediaQuery('(min-width: 48em)', true)
+  const lastStack = useRef(drawer)
+  if (drawer) lastStack.current = drawer
+  const stack = drawer ?? lastStack.current
+
+  const top = stack?.[stack.length - 1]
+  const View = top && VIEWS[top.type]
+  const canGoBack = stack && stack.length > 1
+  return (
+    <Drawer.Root opened={!!drawer} onClose={closePanel} lockScroll={false} position="right" size={wide ? 520 : '100%'} offset={wide ? 12 : 0} radius={wide ? 'lg' : 0}
+      transitionProps={{ transition: 'slide-left', duration: 260, timingFunction: 'cubic-bezier(.22,1,.36,1)' }}>
+      <Drawer.Overlay backgroundOpacity={0.28} color="#060d20" />
+      <Drawer.Content aria-labelledby="panel-title" className="text-ink">
+        <div className="sticky top-0 z-10 flex h-16 items-center justify-between gap-2 bg-surface px-3 md:px-4">
+          {canGoBack
+            ? <Button variant="ghost" onClick={panelBack}><Icon name="back" />{BACK_LABEL[stack[stack.length - 2].type]}</Button>
+            : <Button variant="ghost" onClick={closePanel} className="md:hidden"><Icon name="back" />Quay lại</Button>}
+          <IconButton tone="ghost" icon="close" label="Đóng chi tiết" onClick={closePanel} className="ml-auto" />
+        </div>
+        <Drawer.Body p={0} className="pb-6">
+          {View && <div key={`${top.type}:${top.id}`} className="motion-enter"><View id={top.id} /></div>}
+        </Drawer.Body>
+      </Drawer.Content>
+    </Drawer.Root>
+  )
+}
