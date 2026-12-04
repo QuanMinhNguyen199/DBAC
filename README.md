@@ -1,7 +1,6 @@
 # AOC Dashboard
 
 **Bản chạy thử (GitHub Pages):** https://quanminhnguyen199.github.io/DBAC/
-Repo: https://github.com/QuanMinhNguyen199/DBAC · tự deploy mỗi lần push lên `main` (workflow `.github/workflows/deploy.yml`, xem tiến trình ở tab Actions). Link mở thẳng một màn, ví dụ https://quanminhnguyen199.github.io/DBAC/#/agents
 
 Prototype Dashboard quản lý trợ lý, dựng theo `DASHBOARD-DESIGN.md` 2.4 (phạm vi P1 + P2). React 18 + Mantine 8.3 (thư viện component chính) + Tailwind CSS v4 + Vite. Dữ liệu minh họa, chưa kết nối API; bước nào cần backend có nút “Mô phỏng” riêng, không tự báo thành công.
 
@@ -20,7 +19,7 @@ Thanh trên: **Giám sát · Agent · Trợ lý · Cấu hình & Upgrade**, và 
 
 | Màn | Route | Nội dung |
 |---|---|---|
-| D01–D04 Giám sát | `#/overview`, `#/agents` (tab Tài khoản: dòng chính là mã instance pod của bot, vd. `openclaw-agent-vnoo-han-0`; dòng phụ là tài khoản liên kết; API trả trường `assistant` thì dùng tên đó), `#/memory`, `#/activity` | Không có tiêu đề lớn (trùng mục điều hướng); thời điểm dữ liệu và nút làm mới nằm cùng hàng tab; thao tác mới trong Hoạt động được tô sáng ngắn khi bấm “Có N thao tác mới” |
+| D01–D04 Giám sát | `#/overview`, `#/agents` (tab Danh sách trợ lý: dòng chính là mã instance pod của bot, vd. `openclaw-agent-vnoo-han-0`; dòng phụ là tài khoản liên kết; API trả trường `assistant` thì dùng tên đó), `#/memory`, `#/activity` | Không có tiêu đề lớn (trùng mục điều hướng); thời điểm dữ liệu và nút làm mới nằm cùng hàng tab; thao tác mới trong Hoạt động được tô sáng ngắn khi bấm “Có N thao tác mới” |
 | A01 Danh sách Agent | `#/agent` | Chip trạng thái, bảng Agent, phân bố trợ lý theo phiên bản |
 | A02 Tạo Agent | `#/agent/new` | Trống hoặc nhân bản; kiểm mã `a-z0-9-`, trùng mã; lỗi đầu tiên nhận focus |
 | A03 Chi tiết Agent | `#/agent/<mã>` | Thông báo base image, chip phiên bản, tab Tổng quan / Cấu hình / Build / Trợ lý |

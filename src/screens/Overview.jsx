@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { HISTORY_ANNOTATION, history24h } from '../data.js'
 import { useApp, runningEventFor, eventsFor } from '../store.jsx'
-import { BOT_STATUS, byName, cx, eventTime, formatGib, usedGib } from '../lib.js'
+import { BOT_STATUS, assistantName, assistantShort, byName, cx, eventTime, formatGib, usedGib } from '../lib.js'
 import { Button, Card, CardHeader, EmptyNote, Icon, IconButton, InlineError, MemoryMeter, Meter, Mono, RESULT_ICON, Skeleton } from '../components/ui.jsx'
 import { RESULT } from '../lib.js'
 
@@ -128,7 +128,7 @@ function HourlyCard() {
   return (
     <Card aria-labelledby="hourly-title" clickable className="area-hourly flex flex-col">
       <CardHeader id="hourly-title" title="Agent hoạt động, 24 giờ">
-        <ArrowLink label="Mở danh sách tài khoản" onClick={() => changeTab('agents')} />
+        <ArrowLink label="Mở danh sách trợ lý" onClick={() => changeTab('agents')} />
       </CardHeader>
       {loading ? <div className="flex-1 px-6 pb-6"><Skeleton className="h-[200px] w-full rounded-inner" /></div>
         : sources.metrics !== 'ok' ? (
@@ -177,7 +177,7 @@ function TodoRow({ bot, icon, detail, action }) {
     <li className="row-click -mx-2 flex items-center gap-3 rounded-inner px-2 py-2.5">
       <span aria-hidden="true" className={cx('grid size-10 flex-none place-items-center rounded-full', icon === 'alert' ? 'bg-neg-bg text-neg' : 'bg-warn-bg text-warn')}><Icon name={icon} /></span>
       <div className="min-w-0 flex-1">
-        <button type="button" onClick={() => openPanel('bot', bot.key)} className="card-link block max-w-full truncate text-left text-[15px] font-medium">{bot.name}</button>
+        <button type="button" onClick={() => openPanel('bot', bot.key)} className="card-link block max-w-full truncate text-left font-mono text-[14px] font-medium" title={assistantName(bot)}>{assistantShort(bot)}</button>
         <p className="m-0 truncate text-[14px] text-muted">{detail}</p>
       </div>
       {action}
@@ -200,8 +200,8 @@ function TodoGroup({ title, count, more, children, empty }) {
 function InactiveAction({ bot }) {
   const { events, can, openPanel } = useApp()
   const running = runningEventFor(events, bot.key)
-  if (running) return <IconButton size="sm" icon="clock" label={`Xem tiến trình ${running.action} của ${bot.name}`} onClick={() => openPanel('event', running.id)} />
-  if (can.act) return <IconButton size="sm" tone="action" icon="wrench" label={`Repair ${bot.name}`} onClick={() => openPanel('confirm', bot.key)} />
+  if (running) return <IconButton size="sm" icon="clock" label={`Xem tiến trình ${running.action} của ${assistantName(bot)}`} onClick={() => openPanel('event', running.id)} />
+  if (can.act) return <IconButton size="sm" tone="action" icon="wrench" label={`Repair ${assistantName(bot)}`} onClick={() => openPanel('confirm', bot.key)} />
   return <Icon name="chevron" className="size-4 text-muted" />
 }
 
@@ -226,13 +226,13 @@ function NeedsAttention() {
           <>
             <TodoGroup title="Không hoạt động" count={inactive.length} empty="Không có trợ lý nào không hoạt động."
               more={<IconButton size="sm" tone="ghost" icon="arrow" label={`Xem tất cả ${inactive.length} trợ lý không hoạt động`} onClick={() => changeTab('agents', { status: 'inactive' })} />}>
-              {inactive.slice(0, 3).map(b => <TodoRow key={b.key} bot={b} icon="alert" detail={`Đo ${b.measuredAt} · ${inactiveContext(b, events)}`} action={<InactiveAction bot={b} />} />)}
+              {inactive.slice(0, 3).map(b => <TodoRow key={b.key} bot={b} icon="alert" detail={inactiveContext(b, events)} action={<InactiveAction bot={b} />} />)}
             </TodoGroup>
             {!memoryOk ? <InlineError className="mt-4" title="Chưa lấy được dung lượng bộ nhớ" onRetry={retrySource} /> : (
               <TodoGroup title="Bộ nhớ từ 80%" count={nearFull.length} empty="Không có trợ lý nào dùng từ 80% bộ nhớ."
                 more={<IconButton size="sm" tone="ghost" icon="arrow" label={`Xem tất cả ${nearFull.length} trợ lý dùng từ 80% bộ nhớ`} onClick={() => changeTab('memory', { status: 'high' })} />}>
                 {nearFull.slice(0, 3).map(b => (
-                  <TodoRow key={b.key} bot={b} icon="memory" detail={`${b.memory}% · ${formatGib(usedGib(b))}/${formatGib(b.capacityGib)} GiB · đo ${b.measuredAt}`}
+                  <TodoRow key={b.key} bot={b} icon="memory" detail={`${formatGib(usedGib(b))}/${formatGib(b.capacityGib)} GiB · ${b.memory}%`}
                     action={<Icon name="chevron" className="size-4 text-muted" />} />
                 ))}
               </TodoGroup>
@@ -329,7 +329,7 @@ function TileMap() {
         {[...bots].sort(byName).map(b => (
           <button key={b.key} type="button" onClick={() => openPanel('bot', b.key)}
             className={cx('min-w-0 rounded-inner border p-3 text-left transition-colors duration-150 hover:border-control', tone[b.status] || (b.memory >= 80 ? 'border-warn-line bg-warn-bg' : 'border-line bg-surface'))}>
-            <span className="block truncate text-[14px] font-medium" title={b.name}>{b.name}</span>
+            <span className="block truncate font-mono text-[13px] font-medium" title={assistantName(b)}>{assistantShort(b)}</span>
             <span className="mt-0.5 block text-[14px] text-muted">{BOT_STATUS[b.status]}</span>
             <span className="mt-2 block"><MemoryMeter memory={b.memory} wide /></span>
           </button>

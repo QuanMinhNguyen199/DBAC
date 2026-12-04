@@ -3,7 +3,7 @@ import { Drawer } from '@mantine/core'
 import { useMediaQuery } from '@mantine/hooks'
 import { ONBOARD_STEPS } from '../data.js'
 import { useApp, runningEventFor, eventsFor } from '../store.jsx'
-import { BOT_STATUS, MEMORY_LEVELS, ROLES, accountSlug, cx, eventTime, formatGib, memoryLevelOf, usedGib } from '../lib.js'
+import { BOT_STATUS, MEMORY_LEVELS, ROLES, accountSlug, cx, podName, eventTime, formatGib, memoryLevelOf, usedGib } from '../lib.js'
 import { eventNote } from '../screens/Activity.jsx'
 import { DemoControls, systemComponents } from './Shell.jsx'
 import { McpDetail } from '../screens/Mcp.jsx'
@@ -25,7 +25,7 @@ function Head({ eyebrow, title, sub, children }) {
   const ref = useRef(null)
   useEffect(() => { ref.current?.focus({ preventScroll: true }) }, [title])
   return (
-    <div className="px-5 pt-2 pb-4 md:px-6">
+    <div className="px-5 pt-5 pr-16 pb-4 md:px-6 md:pt-6 md:pr-16">
       {eyebrow && <p className="m-0 text-[14px] text-muted">{eyebrow}</p>}
       <h2 id="panel-title" ref={ref} tabIndex={-1} data-autofocus className="m-0 text-[28px] leading-9 font-normal tracking-[-0.02em] outline-none">{title}</h2>
       {sub && <p className="m-0 mt-0.5 text-[14px] text-muted">{sub}</p>}
@@ -137,7 +137,7 @@ function BotView({ id }) {
 
       <Section title="Thao tác gần đây"><EventList list={eventsFor(events, bot.key)} /></Section>
 
-      <Technical rows={[['Pod', `openclaw-agent-${slug}-0`], ['PVC', `data-openclaw-agent-${slug}-0`], ['Image', `openclaw:${bot.version}`], ['Nguồn', 'Tên kỹ thuật mô phỏng']]} />
+      <Technical rows={[['Pod', podName(bot)], ['PVC', `data-openclaw-agent-${slug}-0`], ['Image', `openclaw:${bot.version}`], ['Nguồn', 'Tên kỹ thuật mô phỏng']]} />
     </>
   )
 }
@@ -356,12 +356,16 @@ export default function Panel() {
       transitionProps={{ transition: 'slide-left', duration: 260, timingFunction: 'cubic-bezier(.22,1,.36,1)' }}>
       <Drawer.Overlay backgroundOpacity={0.28} color="#060d20" />
       <Drawer.Content aria-labelledby="panel-title" className="text-ink">
-        <div className="sticky top-0 z-10 flex h-16 items-center justify-between gap-2 bg-surface px-3 md:px-4">
-          {canGoBack
-            ? <Button variant="ghost" onClick={panelBack}><Icon name="back" />{BACK_LABEL[stack[stack.length - 2].type]}</Button>
-            : <Button variant="ghost" onClick={closePanel} className="md:hidden"><Icon name="back" />Quay lại</Button>}
-          <IconButton tone="ghost" icon="close" label="Đóng chi tiết" onClick={closePanel} className="ml-auto" />
+        {/* Nút đóng nổi ở góc, không chiếm hàng riêng; luôn hiện khi cuộn (lớp sticky cao 0). */}
+        <div className="sticky top-0 z-20 h-0">
+          <IconButton icon="close" label="Đóng chi tiết" onClick={closePanel} className="absolute top-2 right-3 md:right-4" />
         </div>
+        {/* Hàng “Quay lại” chỉ có khi panel đang ở lớp thứ hai trở đi. */}
+        {canGoBack && (
+          <div className="sticky top-0 z-10 flex h-14 items-center bg-surface pr-16 pl-3 md:pl-4">
+            <Button variant="ghost" onClick={panelBack}><Icon name="back" />{BACK_LABEL[stack[stack.length - 2].type]}</Button>
+          </div>
+        )}
         <Drawer.Body p={0} className="pb-6">
           {View && <div key={`${top.type}:${top.id}`} className="motion-enter"><View id={top.id} /></div>}
         </Drawer.Body>

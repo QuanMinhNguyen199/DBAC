@@ -13,7 +13,7 @@ export const DEFAULT_CAPACITY_GIB = 5
 const SEED = [
   ['Phan Thị Yến', 'ptyen.a4', 31, 'inactive'], ['test vnoo', 'vnoo.han', 23, 'inactive'],
   ['Ngô Đức Long', 'ndlong.a4', null, 'inactive'], ['Lê Minh Châu', 'lmchau.ai', 1, 'inactive'],
-  ['Trợ lý hộ kinh doanh', 'Dùng chung cho các hộ', 91, 'active'], ['Đinh Cao Cường', 'dccuong.han', 84, 'active'],
+  ['Trợ lý hộ kinh doanh', 'Dùng chung cho các hộ', 91, 'active', 'hkd-pod-01'], ['Đinh Cao Cường', 'dccuong.han', 84, 'active'],
   ['Đỗ Việt Dũng', 'dvdung.han', 61, 'active'], ['SMARTSEARCH1', 'smartsearch.ai', 57, 'active'],
   ['Đào Thu Hằng', 'dthang.a4', 52, 'active'], ['Hoàng Đức Anh', 'hdanh.han', 45, 'active'],
   ['Trần Văn Sơn', 'tvson.han', 41, 'active'], ['Cao Thị Hoa', 'cthoa.a4', 39, 'active'],
@@ -34,8 +34,9 @@ const agentOf = i => i === 4 ? 'tro-ly-hkd-luat' : i % 3 === 0 ? 'tro-ly-van-ban
 /** Phiên bản đang chạy (tên phiên bản Agent). Agent thuế có hai phiên bản cùng được dùng — fixture §19. */
 const versionOf = i => i === 4 ? 'v3' : i % 3 === 0 ? 'v7' : i % 3 === 1 ? 'v12' : 'v11'
 
-const makeBot = ([name, account, memory, status], index) => ({
-  key: `b${index}`, name, account, memory, status,
+// Phần tử thứ 5 (tùy chọn): tên bot riêng, cho bot không gắn tài khoản cán bộ (pod HKD dùng chung).
+const makeBot = ([name, account, memory, status, assistant], index) => ({
+  key: `b${index}`, name, account, memory, status, ...(assistant && { assistant }),
   capacityGib: DEFAULT_CAPACITY_GIB,
   agent: agentOf(index),
   version: versionOf(index),

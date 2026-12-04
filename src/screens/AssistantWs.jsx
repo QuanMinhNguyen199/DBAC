@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useApp, agentOf, eventsFor, latestReady, readyVersions, runningEventFor, versionIn } from '../store.jsx'
 import { MEMORY_LIMIT, STAFF_DIRECTORY, keyStatus, mcpInfo } from '../fixtures.js'
-import { BOT_STATUS, accountSlug, cx, eventTime, formatGib, includesText, usedGib } from '../lib.js'
+import { BOT_STATUS, accountSlug, cx, podName, eventTime, formatGib, includesText, usedGib } from '../lib.js'
 import { Checkbox } from '@mantine/core'
 import { PageTitle, SrTitle } from '../components/Shell.jsx'
 import { DataTable, IdentityCell, MobileRow } from '../components/DataTable.jsx'
@@ -152,8 +152,8 @@ function AssistantOverview({ bot }) {
         <details className="motion-details group px-6 py-4">
           <summary className="flex cursor-pointer list-none items-center gap-2 text-[15px] font-medium"><Icon name="chevron" className="size-4 transition-transform duration-150 group-open:rotate-90" />Thông tin kỹ thuật</summary>
           <div className="mt-3 flex flex-wrap items-start justify-between gap-3">
-            <KeyValues labelWidth="72px" rows={[['Pod', <Mono>openclaw-agent-{slug}-0</Mono>], ['PVC', <Mono>data-openclaw-agent-{slug}-0</Mono>], ['Image', <Mono>{v?.image ?? '—'}</Mono>]]} />
-            <CopyButton label="Sao chép cho DevOps" text={`Pod: openclaw-agent-${slug}-0\nPVC: data-openclaw-agent-${slug}-0\nImage: ${v?.image ?? '—'}`} />
+            <KeyValues labelWidth="72px" rows={[['Pod', <Mono>{podName(bot)}</Mono>], ['PVC', <Mono>data-openclaw-agent-{slug}-0</Mono>], ['Image', <Mono>{v?.image ?? '—'}</Mono>]]} />
+            <CopyButton label="Sao chép cho DevOps" text={`Pod: ${podName(bot)}\nPVC: data-openclaw-agent-${slug}-0\nImage: ${v?.image ?? '—'}`} />
           </div>
         </details>
       </Card>

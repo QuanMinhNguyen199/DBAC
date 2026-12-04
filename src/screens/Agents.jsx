@@ -89,9 +89,9 @@ export function NeededAction({ bot }) {
   const { events, can, openPanel } = useApp()
   if (bot.status !== 'inactive') return null
   const running = runningEventFor(events, bot.key)
-  if (running) return <IconButton size="sm" icon="clock" label={`Xem ${running.action} đang chạy cho ${bot.name}`} onClick={() => openPanel('event', running.id)} />
+  if (running) return <IconButton size="sm" icon="clock" label={`Xem ${running.action} đang chạy cho ${assistantName(bot)}`} onClick={() => openPanel('event', running.id)} />
   if (!can.act) return null
-  return <IconButton size="sm" tone="action" icon="wrench" label={`Repair ${bot.name}`} onClick={() => openPanel('confirm', bot.key)} />
+  return <IconButton size="sm" tone="action" icon="wrench" label={`Repair ${assistantName(bot)}`} onClick={() => openPanel('confirm', bot.key)} />
 }
 
 export function AgentsScreen() {
@@ -155,14 +155,14 @@ export function MemoryScreen() {
           page={Number(page) || 1} pageSize={PAGE_SIZE} onPage={n => setFilter('page', String(n))} unit="trợ lý"
           empty={bots.length ? <NoMatch /> : <NoBots />}
           columns={[
-            { key: 'who', header: 'Trợ lý', className: 'w-[30%] max-w-0', cell: b => <IdentityCell title={b.name} sub={b.status === 'off' ? `${b.account} · Đã tắt` : b.account} onOpen={() => openPanel('bot', b.key)} /> },
+            { key: 'who', header: 'Trợ lý', className: 'w-[30%] max-w-0', cell: b => <IdentityCell mono title={assistantName(b)} sub={b.status === 'off' ? `${b.account} · Đã tắt` : b.account} onOpen={() => openPanel('bot', b.key)} /> },
             { key: 'used', header: 'Đã dùng / Tổng', num: true, cell: b => <span className={cx('whitespace-nowrap', b.memory === null && 'text-muted')}>{usage(b)}</span> },
             { key: 'ratio', header: 'Tỷ lệ', num: true, cell: b => <MemoryMeter memory={b.memory} /> },
             { key: 'level', header: 'Mức sử dụng', cell: b => <MemoryLevel memory={b.memory} /> },
             { key: 'agent', header: 'Agent · phiên bản', cell: b => <AgentVersion bot={b} /> },
           ]}
           mobile={b => (
-            <MobileRow onOpen={() => openPanel('bot', b.key)} title={b.name}
+            <MobileRow onOpen={() => openPanel('bot', b.key)} title={assistantName(b)}
               aside={memoryLevelOf(b.memory) === 'normal' ? <span className="text-[14px] tabular-nums">{b.memory}%</span> : <MemoryLevel memory={b.memory} />}
               meta={`${usage(b)}${b.memory !== null ? ` · ${b.memory}%` : ''} · ${b.agent}`} />
           )}

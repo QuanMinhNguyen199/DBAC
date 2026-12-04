@@ -73,7 +73,7 @@ function GlobalSearch({ inputRef }) {
         <Combobox.Dropdown hidden={!query.trim()} className="p-1.5">
           <Combobox.Options aria-label="Trợ lý phù hợp">
             {matches.map(b => (
-              <Combobox.Option key={b.key} value={b.key} className="flex items-center justify-between gap-3 rounded-inner px-3 py-2">
+              <Combobox.Option key={b.key} value={b.key} className="search-option flex items-center justify-between gap-3 rounded-inner px-3 py-2">
                 <span className="min-w-0">
                   <span className="block truncate text-[15px] font-medium">{b.name}</span>
                   <span className="block truncate text-[14px] text-muted">{b.account}</span>
@@ -248,7 +248,7 @@ export function MonitorLayout({ children }) {
       <Tabs label="Giám sát" value={tab} onChange={id => changeTab(id)} panelTop={toolbar} asideInline
         aside={<div className="flex items-center gap-1 text-[14px] text-muted"><Freshness /></div>} tabs={[
         { id: 'overview', label: 'Tổng quan' },
-        { id: 'agents', label: 'Tài khoản' },
+        { id: 'agents', label: 'Danh sách trợ lý' },
         { id: 'memory', label: 'Bộ nhớ dài hạn' },
         { id: 'activity', label: 'Hoạt động' },
       ]}>{children}</Tabs>
