@@ -190,7 +190,7 @@ export function Topbar({ searchRef }) {
 
       <div className="ml-auto flex items-center gap-2 lg:ml-0">
         <Tooltip label="Thao tác lỗi">
-          <Indicator label={counts.failed} disabled={!counts.failed} size={18} offset={4} color="var(--color-neg)" classNames={{ indicator: '!text-white text-[11px] font-semibold tabular-nums' }}>
+          <Indicator label={counts.failed} disabled={!counts.failed} size={18} offset={4} color="var(--color-neg)" classNames={{ indicator: '!text-on-neg text-[11px] font-semibold tabular-nums' }}>
             <UnstyledButton onClick={() => changeTab('activity', { status: 'failed' })} aria-label={`Thao tác lỗi: ${counts.failed}`}
               className="press grid size-[42px] place-items-center rounded-full bg-surface shadow-[inset_0_0_0_1px_var(--color-line)] hover:bg-hover">
               <Icon name="bell" />

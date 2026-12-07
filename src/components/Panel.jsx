@@ -9,7 +9,7 @@ import { DemoControls, systemComponents } from './Shell.jsx'
 import { McpDetail } from '../screens/Mcp.jsx'
 import { TENANT } from '../tenant.js'
 import { HouseholdDetail } from '../screens/Hkd.jsx'
-import { BotStatus, Button, CopyButton, Icon, IconButton, MemoryLevel, MemoryMeter, Mono, ResultStatus, StatusText } from './ui.jsx'
+import { BotStatus, Button, CopyButton, Icon, IconButton, MemoryLevel, MemoryMeter, Mono, ResultStatus, Segments, StatusText } from './ui.jsx'
 
 /* ---------- Khung nội dung ---------- */
 
@@ -284,10 +284,15 @@ function SystemView() {
 
 /** Cài đặt: chế độ demo (trạng thái mẫu, bảng màu, vai trò) và trạng thái hệ thống, thay khối demo ở sidebar cũ. */
 function SettingsView() {
-  const { sources, snapshot } = useApp()
+  const { sources, snapshot, theme, setTheme } = useApp()
   return (
     <>
       <Head title="Cài đặt" sub={`Dữ liệu minh họa · kiểm tra lúc ${snapshot}`} />
+      <Section title="Giao diện">
+        <Segments label="Chế độ màu" value={theme} onChange={v => setTheme(v || 'light')}
+          options={[{ value: 'light', label: 'Sáng' }, { value: 'dark', label: 'Tối' }, { value: 'system', label: 'Theo hệ thống' }]} />
+        <p className="m-0 mt-2 text-[14px] text-muted">Lưu trên trình duyệt này.</p>
+      </Section>
       <Section title="Tenant">
         <dl className="m-0 grid grid-cols-[132px_minmax(0,1fr)] gap-x-3 gap-y-1.5 text-[15px]">
           <dt className="text-muted">Tenant</dt><dd className="m-0"><Mono>{TENANT.id}</Mono></dd>

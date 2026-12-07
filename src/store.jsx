@@ -73,6 +73,20 @@ export function AppProvider({ children }) {
   const [drawer, setDrawer] = useState(initial.panel ? [initial.panel] : null) // ngăn xếp nội dung trong panel
   const [scenario, setScenarioState] = useState('normal')
   const [role, setRole] = useState('admin')
+  // Giao diện: 'light' | 'dark' | 'system'. Lưu trong trình duyệt; index.html đọc lại trước khi vẽ.
+  const [theme, setThemeState] = useState(() => { try { return localStorage.getItem('aoc-theme') || 'light' } catch { return 'light' } })
+  const setTheme = next => {
+    setThemeState(next)
+    try { localStorage.setItem('aoc-theme', next) } catch { /* trình duyệt chặn: chỉ đổi trong phiên */ }
+  }
+  useEffect(() => {
+    const media = matchMedia('(prefers-color-scheme: dark)')
+    const apply = () => { document.documentElement.dataset.theme = theme === 'system' ? (media.matches ? 'dark' : 'light') : theme }
+    apply()
+    if (theme !== 'system') return
+    media.addEventListener('change', apply)
+    return () => media.removeEventListener('change', apply)
+  }, [theme])
   // Một bảng màu cobalt tươi sáng (07/12/2026): dọn lựa chọn bảng màu cũ còn lưu trong trình duyệt.
   useEffect(() => { try { localStorage.removeItem('aoc-palette') } catch { /* trình duyệt chặn: bỏ qua */ } }, [])
 
@@ -359,7 +373,7 @@ export function AppProvider({ children }) {
   // các quyền “chờ chốt” được giả định cho ops/admin và ghi rõ trong UI.
   const can = { act: role !== 'viewer', admin: role === 'admin', exportKeys: role === 'admin' }
   const value = {
-    view, ...view, drawer, scenario, role, account: ROLES[role].account, can,
+    view, ...view, drawer, scenario, role, theme, setTheme, account: ROLES[role].account, can,
     bots, fleet, sources, loading, events, counts, activitySeen, message, refreshing,
     agents, batches, sandboxes, chats, memory, slots, selection, setSelection,
     snapshot: SNAPSHOT_AT,

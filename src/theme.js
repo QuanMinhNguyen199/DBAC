@@ -7,7 +7,7 @@ const mix = (color, pct, base = 'transparent') => `color-mix(in oklab, ${color} 
 const TOKENS = {
   action: { base: 'var(--color-action)', hover: 'var(--color-action-hover)', on: 'var(--color-on-action)' },
   accent: { base: 'var(--color-accent)', hover: 'var(--color-accent-hover)', on: 'var(--color-on-accent)' },
-  neg: { base: 'var(--color-neg)', hover: mix('var(--color-neg)', 88, 'black'), on: '#ffffff' },
+  neg: { base: 'var(--color-neg)', hover: mix('var(--color-neg)', 88, 'black'), on: 'var(--color-on-neg)' },
   ink: { base: 'var(--color-ink)', hover: mix('var(--color-ink)', 86, 'var(--color-surface)'), on: 'var(--color-surface)' },
 }
 
@@ -52,7 +52,7 @@ export const theme = createTheme({
     TextInput: { defaultProps: { radius: 'xl', size: 'md' } },
     Select: { defaultProps: { radius: 'xl', size: 'md' } },
     Textarea: { defaultProps: { radius: 'md', size: 'md' } },
-    Tooltip: { defaultProps: { openDelay: 250, withArrow: true, arrowSize: 6, radius: 'sm', color: 'var(--color-ink)' } },
+    Tooltip: { defaultProps: { openDelay: 250, withArrow: true, arrowSize: 6, radius: 'sm', color: 'var(--color-tooltip)' } },
     Checkbox: { defaultProps: { color: 'var(--color-accent)', radius: 'xs' } },
     Switch: { defaultProps: { color: 'var(--color-accent)' } },
     Progress: { defaultProps: { radius: 'xl' } },

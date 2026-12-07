@@ -36,6 +36,9 @@
   --color-action-hover: #1e40af;
   --color-on-action: #ffffff;
   --color-focus: #1d4ed8;
+  --color-tooltip: #1f2937;   /* nền tooltip, chữ trắng */
+  --color-on-neg: #ffffff;
+  --color-brand-word: #1d4ed8; /* chữ AOC trong logo */
 
   --color-pos: #166534;      --color-pos-bg: #ecfdf3;
   --color-neg: #b42318;      --color-neg-bg: #fef3f2;    --color-neg-line: #f0b4ae;
@@ -59,6 +62,48 @@
   --dur-enter: 180ms;  /* nội dung trang/tab mới hiện lên */
   --dur-slide: 260ms;  /* chỉ báo đang chọn trượt ngang */
 }
+
+/*
+ * Chế độ tối cho toàn app (Cài đặt → Giao diện). Gắn qua <html data-theme="dark">, đặt trước khi vẽ trong index.html.
+ * Giữ nguyên vai trò token: nút chính xanh sáng + chữ tối (9:1), chữ phụ 7.5:1 trên bề mặt, màu trạng thái chỉ cho trạng thái.
+ */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --color-ground: #0e1522;
+  --color-surface: #161f2e;
+  --color-hover: #1f2a3c;
+  --color-active: #1d3157;
+  --color-active-hover: #243a66;
+  --color-line: #2c3b53;
+  --color-rule: #223047;
+  --color-control: #8190a6;
+  --color-ink: #e6ebf3;
+  --color-muted: #a3b0c2;
+  --color-data: #a3b0c2;
+  --color-meter: #6d95f6;
+  --color-accent: #93b3ff;
+  --color-accent-hover: #b6cbff;
+  --color-on-accent: #0b1220;
+  --color-action: #93b3ff;
+  --color-action-hover: #b6cbff;
+  --color-on-action: #0b1220;
+  --color-focus: #93b3ff;
+  --color-pos: #7fd8a8;      --color-pos-bg: #15291f;
+  --color-neg: #ffb4ab;      --color-neg-bg: #33191a;    --color-neg-line: #7a3f3b;
+  --color-warn: #f5ce8b;     --color-warn-bg: #2e2617;   --color-warn-line: #7a6334;
+  --color-run: #a3b0c2;      --color-run-bg: #1f2a3c;
+  --color-idle: #a3b0c2;     --color-idle-bg: #1f2a3c;
+  --color-tooltip: #3a4a63;
+  --color-on-neg: #2a0f0c;
+  --color-brand-word: #c9d4ff;
+}
+:root[data-theme="dark"] .card-click:has(.card-link:hover) { box-shadow: 0 4px 12px rgb(0 0 0 / .35); }
+/* Mantine tự tô chữ trắng trên màu nhấn; ở chế độ tối nhấn là xanh sáng nên chữ phải tối. */
+.mantine-Checkbox-root { --checkbox-icon-color: var(--color-on-accent); }
+.mantine-Checkbox-input:not(:checked):not([data-indeterminate]) { background-color: var(--color-surface); }
+/* Disabled: nền hover + chữ phụ ở cả hai chế độ (Mantine mặc định xám sáng cứng, chói ở chế độ tối). */
+:is(.mantine-Button-root, .mantine-ActionIcon-root):is(:disabled, [data-disabled]) { background-color: var(--color-hover); color: var(--color-muted); border-color: transparent; }
+.mantine-Pagination-root { --pagination-active-color: var(--color-on-accent); }
 
 @layer base {
   html { font-synthesis: none; -webkit-text-size-adjust: 100%; color-scheme: light; }
@@ -282,6 +327,8 @@ details.motion-details[open]::details-content { block-size: auto; }
 .nav-link[aria-current="page"], .nav-link[data-current] { color: var(--color-accent); } /* không gạch chân, không đổi độ đậm (tránh xê dịch) */
 
 /* Danh sách của ô chọn: bo góc, đổ bóng nhẹ, mục đang chọn có dấu tích (không nền xanh của hệ điều hành). */
+/* Mọi lớp nổi của Mantine (Popover, Combobox, Menu) lấy nền bề mặt thay vì trắng cứng. */
+.mantine-Popover-dropdown, .mantine-Combobox-dropdown, .mantine-Menu-dropdown { background-color: var(--color-surface); border-color: var(--color-line); color: var(--color-ink); }
 .select-dropdown { padding: 6px; border: 1px solid var(--color-line); min-width: 180px; max-width: calc(100vw - 32px); }
 .select-option { border-radius: var(--radius-inner); padding: 8px 12px; font-size: 15px; color: var(--color-ink); }
 .select-option[data-combobox-selected]:not([data-combobox-disabled]), .select-option:not([data-combobox-disabled]):hover { background: var(--color-hover); }
@@ -319,6 +366,8 @@ details.motion-details[open]::details-content { block-size: auto; }
 }
 
 /* Input giữ màu chữ khi hover; trạng thái lỗi và focus có ưu tiên riêng. */
+/* Nền/chữ ô nhập theo token (Mantine mặc định nền trắng cứng, sai ở chế độ tối). */
+.mantine-Input-input { --input-bg: var(--color-surface); --input-color: var(--color-ink); --input-disabled-bg: var(--color-hover); --input-disabled-color: var(--color-muted); }
 .mantine-Input-input { transition: border-color var(--dur-fast) var(--ease-out), background-color var(--dur-fast) var(--ease-out); }
 .mantine-Input-input:not(:disabled):not([data-disabled]):not([data-error]) { border-color: var(--color-control); }
 .mantine-Checkbox-input:not(:checked):not(:disabled) { border-color: var(--color-control); }

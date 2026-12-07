@@ -20,7 +20,7 @@ export function LogoMark({ className }) {
 export function LogoWord({ className }) {
   return (
     <svg viewBox="409 142 243 69" className={className} aria-hidden="true" focusable="false">
-      <path fill="#1D4ED8" fillRule="evenodd" d={WORD} />
+      <path fill="var(--color-brand-word, #1D4ED8)" fillRule="evenodd" d={WORD} />
     </svg>
   )
 }
