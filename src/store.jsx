@@ -77,7 +77,7 @@ export function AppProvider({ children }) {
   const [scenario, setScenarioState] = useState('normal')
   const [role, setRole] = useState('admin')
   // Phiên đăng nhập mô phỏng (SSO Keycloak ở bản thật). Lưu trong phiên trình duyệt để F5 không đăng xuất.
-  const [signedIn, setSignedInState] = useState(() => { try { return sessionStorage.getItem('aoc-signed-out') !== '1' } catch { return true } })
+  const [signedIn, setSignedInState] = useState(() => { try { return sessionStorage.getItem('aoc-signed-in') === '1' } catch { return false } })
   // Tài khoản đăng nhập: tài khoản tổng ('all') hoặc tài khoản của một tenant. Giữ trong phiên để F5 không đổi tenant.
   const [tenant, setTenantState] = useState(() => {
     let id = ALL_TENANTS
@@ -93,7 +93,7 @@ export function AppProvider({ children }) {
   }
   const setSignedIn = on => {
     setSignedInState(on)
-    try { on ? sessionStorage.removeItem('aoc-signed-out') : sessionStorage.setItem('aoc-signed-out', '1') } catch { /* chặn lưu: chỉ đổi trong phiên */ }
+    try { on ? sessionStorage.setItem('aoc-signed-in', '1') : sessionStorage.removeItem('aoc-signed-in') } catch { /* chặn lưu: chỉ đổi trong phiên */ }
   }
   // Giao diện: 'light' | 'dark' | 'system'. Lưu trong trình duyệt; index.html đọc lại trước khi vẽ.
   const [theme, setThemeState] = useState(() => { try { return localStorage.getItem('aoc-theme') || 'light' } catch { return 'light' } })
