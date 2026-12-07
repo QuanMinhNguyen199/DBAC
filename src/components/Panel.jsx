@@ -292,7 +292,7 @@ function EventView({ id }) {
         <dl className="m-0 grid grid-cols-[112px_1fr] gap-x-3 gap-y-1.5 text-[15px]">
           <dt className="text-muted">Người làm</dt><dd className="m-0">{e.actor}</dd>
           <dt className="text-muted">Bắt đầu</dt><dd className="m-0 tabular-nums">{eventTime(e)}</dd>
-          <dt className="text-muted">Kết thúc</dt><dd className="m-0 tabular-nums">{e.endedAt ?? 'Chưa kết thúc'}</dd>
+          <dt className="text-muted">Kết thúc</dt><dd className="m-0 tabular-nums">{e.endedAt ? eventTime({ ...e, time: e.endedAt }) : 'Chưa kết thúc'}</dd>
           <dt className="text-muted">Mô tả</dt><dd className="m-0">{eventNote(e, events)}</dd>
         </dl>
         {(related.length > 0 || prev || next || batches[e.id]) && (

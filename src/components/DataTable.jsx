@@ -27,7 +27,7 @@ export function DataTable({ label, columns, rows, rowKey, rowClass, mobile, load
               ))
               : visible.map(row => (
                 <tr key={rowKey(row)} className={rowClass?.(row) || undefined}>
-                  {select && <td className="w-12"><Checkbox aria-label={select.label(row)} checked={select.isSelected(row)} onChange={e => select.toggle(row, e.currentTarget.checked)} /></td>}
+                  {select && <td className="w-12"><Checkbox aria-label={select.label(row)} checked={select.isSelected(row)} disabled={select.disabled?.(row)} onChange={e => select.toggle(row, e.currentTarget.checked)} /></td>}
                   {columns.map(c => <td key={c.key} className={cx(c.num && 'num', c.className)}>{c.cell(row)}</td>)}
                   {mobile && <td className="dt-mobile">{mobile(row)}</td>}
                 </tr>
@@ -53,11 +53,12 @@ export function DataTable({ label, columns, rows, rowKey, rowClass, mobile, load
 
 /** Ô định danh hai dòng: tên và tài khoản. Có onOpen thì là đích chính của dòng: bấm cả dòng để mở. */
 export function IdentityCell({ title, sub, onOpen, mono, pressed, label }) {
+  const Tag = onOpen ? 'button' : 'span'
   return (
-    <button type="button" onClick={onOpen} aria-pressed={pressed} aria-label={label} className={cx('group block max-w-full text-left', onOpen && 'card-link')}>
+    <Tag {...(onOpen && { type: 'button', onClick: onOpen, 'aria-pressed': pressed, 'aria-label': label })} className={cx('group block max-w-full text-left', onOpen && 'card-link')}>
       <span className={cx('block truncate font-semibold text-ink', mono ? 'font-mono text-[14px]' : 'text-[15px]')} title={mono ? title : undefined}>{title}</span>
       {sub && <span className="block truncate text-[14px] text-muted">{sub}</span>}
-    </button>
+    </Tag>
   )
 }
 
@@ -70,7 +71,7 @@ export function MobileRow({ title, aside, meta, onOpen, selected }) {
       {selectable && <span aria-hidden="true" className={`grid size-5 shrink-0 place-items-center rounded border ${selected ? 'border-accent bg-accent text-on-accent' : 'border-control'}`}>{selected && <Icon name="check" className="size-3.5" />}</span>}
       <span className="min-w-0 flex-1">
         <span className="flex min-w-0 flex-col items-start gap-1">
-          <span className="truncate text-[15px] font-semibold">{title}</span>
+          <span className="max-w-full truncate text-[15px] font-semibold">{title}</span>
           {aside && <span className="mobile-row-status min-w-0 max-w-full">{aside}</span>}
         </span>
         <span className="mt-0.5 block text-[14px] text-muted">{meta}</span>

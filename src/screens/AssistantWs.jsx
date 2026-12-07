@@ -5,7 +5,7 @@ import { UNITS } from '../data.js'
 import { BOT_STATUS, SALUTATIONS, STAFF_ROLES, agentText, accountSlug, cx, podName, eventTime, formatGib, includesText, usedGib, assistantName, staffSub, staffTitle } from '../lib.js'
 import { Checkbox, FileInput, PasswordInput } from '@mantine/core'
 import { PageTitle, SrTitle } from '../components/Shell.jsx'
-import { TENANTS, tenantProfile } from '../tenant.js'
+import { TENANTS, TENANT_IDS, accountSuffix, agentServes, tenantProfile } from '../tenant.js'
 import { DataTable, IdentityCell, MobileRow } from '../components/DataTable.jsx'
 import { BotStatus, Breadcrumb, Button, Card, CardHeader, CopyButton, DemoBox, EmptyNote, Field, Icon, IconButton, InlineError, KeyValues, MemoryLevel, MemoryMeter, Mono, RESULT_ICON, ResultStatus, SearchInput, Segments, Select, StatusText, Tabs, TextArea, TextInput } from '../components/ui.jsx'
 import { AgentVersion, ChipRow, ListToolbar, NoBots, NoMatch, SORTS, StatusCell, UnitCell, useFilteredBots } from './Agents.jsx'
@@ -34,18 +34,49 @@ export function KeyState({ value }) {
  * ====================================================================== */
 
 export function AssistantList() {
-  const { bots, status, sort, page, setFilter, changeTab, loading, can, events, agents, agent, version, selection, setSelection } = useApp()
-  const base = useFilteredBots()
-  const rows = base.filter(b => !status || b.status === status).sort(SORTS[sort || 'attention'].fn)
-  const pageRows = rows.slice(((Number(page) || 1) - 1) * 25, (Number(page) || 1) * 25)
+  const { bots, staffNoAgent, status, sort, page, unit, setFilter, changeTab, loading, can, agents, agent, version, selection, setSelection, scoped } = useApp()
+  // Bảng gồm cả cán bộ chưa có Agent (doc/07-12): tab Đơn vị đếm cả các dòng này.
+  const everyRow = [...bots, ...staffNoAgent]
+  const filtered = useFilteredBots(everyRow)
+  // Thử nghiệm thuộc tài khoản tổng, không có tab riêng: các dòng này chỉ hiện ở “Tất cả”.
+  const unitIds = TENANT_IDS.filter(t => TENANTS[t].ownLogin !== false && everyRow.some(b => b.tenant === t))
+  const tabId = unitIds.find(t => TENANTS[t].name === unit) ?? 'all'
+  const rows = filtered.filter(b => !status || b.status === status).sort(SORTS[sort || 'attention'].fn)
+  const pageRows = rows.slice(((Number(page) || 1) - 1) * 25, (Number(page) || 1) * 25).filter(b => b.status !== 'noagent')
   const outside = selection.filter(k => !rows.some(b => b.key === k)).length
   const allOnPage = pageRows.length > 0 && pageRows.every(b => selection.includes(b.key))
   const toggle = (key, on) => setSelection(sel => on ? [...new Set([...sel, key])] : sel.filter(k => k !== key))
+  const open = b => b.status === 'noagent' ? undefined : () => changeTab('assistant', { id: b.key })
+  const statuses = ['inactive', 'active', 'starting', 'unknown', 'off', 'noagent'].filter(s => s === 'inactive' || s === 'active' || everyRow.some(b => b.status === s))
+  const countIn = t => everyRow.filter(b => t === 'all' || b.tenant === t).length
+
+  const table = (
+    <Card className="p-2">
+      <DataTable label="Danh sách trợ lý" loading={loading} rows={rows} rowKey={b => b.key}
+        page={Number(page) || 1} pageSize={25} onPage={n => setFilter('page', String(n))} unit="trợ lý"
+        empty={everyRow.length ? <NoMatch /> : <NoBots />}
+        select={can.act && {
+          header: <Checkbox aria-label="Chọn mọi trợ lý trên trang này" checked={allOnPage} onChange={e => { const on = e.currentTarget.checked; setSelection(sel => on ? [...new Set([...sel, ...pageRows.map(b => b.key)])] : sel.filter(k => !pageRows.some(b => b.key === k))) }} />,
+          label: b => b.status === 'noagent' ? `${staffTitle(b)} chưa có Agent, không chọn được` : `Chọn ${staffTitle(b)}`,
+          isSelected: b => selection.includes(b.key), toggle: (b, on) => toggle(b.key, on), disabled: b => b.status === 'noagent',
+        }}
+        columns={[
+          { key: 'who', header: 'Trợ lý', className: 'w-[22%] max-w-0', cell: b => <IdentityCell title={staffTitle(b)} sub={staffSub(b)} onOpen={open(b)} /> },
+          { key: 'unit', header: 'Đơn vị', className: 'whitespace-nowrap', cell: b => b.staff?.unit ?? <span className="text-muted">—</span> },
+          { key: 'dept', header: 'Phòng ban', className: 'min-w-[180px] max-w-[260px]', cell: b => <span className="block text-[14px] leading-5 [overflow-wrap:anywhere]">{b.staff?.dept ?? '—'}</span> },
+          { key: 'status', header: 'Trạng thái', className: 'min-w-[170px]', cell: b => <StatusCell bot={b} /> },
+          { key: 'agent', header: 'Agent', className: 'min-w-[200px]', cell: b => <AgentVersion bot={b} /> },
+          { key: 'open', header: <span className="sr-only">Mở</span>, num: true, cell: b => b.status === 'noagent' ? (can.act ? <Button size="sm" onClick={() => changeTab('onboard')}><Icon name="plus" />Onboard</Button> : null) : <Icon name="chevron" className="ml-auto text-muted" /> },
+        ]}
+        mobile={b => <MobileRow onOpen={open(b) ?? (() => can.act && changeTab('onboard'))} title={staffTitle(b)} aside={<StatusCell bot={b} plain />} meta={`${staffSub(b)} · ${b.staff?.unit ?? '—'} · ${agentText(b)}`} />}
+      />
+    </Card>
+  )
 
   return (
     <>
       <SrTitle title="Trợ lý" />
-      <ListToolbar sortOptions={['attention', 'name', 'usage']} defaultSort="attention">
+      <ListToolbar sortOptions={['attention', 'name', 'usage']} defaultSort="attention" hideUnit>
         {agent && (
           <Select label="Phiên bản" value={version} onChange={e => setFilter('version', e.target.value)}>
             <option value="">Mọi phiên bản</option>
@@ -54,10 +85,6 @@ export function AssistantList() {
         )}
         {can.act && <Button variant="dark" className="order-first ml-auto lg:order-last" onClick={() => changeTab('onboard')}><Icon name="plus" />Thêm trợ lý</Button>}
       </ListToolbar>
-      <ChipRow shown={rows.length} total={bots.length}>
-        <Segments label="Lọc theo trạng thái" value={status} onChange={v => setFilter('status', v)}
-          options={[{ value: '', label: 'Tất cả' }, ...['inactive', 'active', 'off', 'unknown'].map(s => ({ value: s, label: BOT_STATUS[s] }))]} />
-      </ChipRow>
       {can.act && selection.length > 0 && (
         <div role="region" aria-label="Trợ lý đã chọn" className="motion-pop sticky top-3 z-10 flex flex-wrap items-center gap-3 rounded-panel border border-line bg-active px-5 py-3 text-ink">
           <span className="text-[15px]"><strong className="font-medium tabular-nums">{selection.length}</strong> trợ lý đã chọn{outside > 0 && <span className="text-muted"> · {outside} nằm ngoài bộ lọc hiện tại</span>}</span>
@@ -67,26 +94,22 @@ export function AssistantList() {
           </span>
         </div>
       )}
-      <Card className="p-2">
-        <DataTable label="Danh sách trợ lý" loading={loading} rows={rows} rowKey={b => b.key}
-          page={Number(page) || 1} pageSize={25} onPage={n => setFilter('page', String(n))} unit="trợ lý"
-          empty={bots.length ? <NoMatch /> : <NoBots />}
-          select={can.act && {
-            header: <Checkbox aria-label="Chọn mọi trợ lý trên trang này" checked={allOnPage} onChange={e => { const on = e.currentTarget.checked; setSelection(sel => on ? [...new Set([...sel, ...pageRows.map(b => b.key)])] : sel.filter(k => !pageRows.some(b => b.key === k))) }} />,
-            label: b => `Chọn ${staffTitle(b)}`, isSelected: b => selection.includes(b.key), toggle: (b, on) => toggle(b.key, on),
-          }}
-          columns={[
-            { key: 'who', header: 'Cán bộ · mã cán bộ', className: 'w-[24%] max-w-0', cell: b => <IdentityCell title={staffTitle(b)} sub={staffSub(b)} onOpen={() => changeTab('assistant', { id: b.key })} /> },
-            { key: 'unit', header: 'Đơn vị · phòng ban', className: 'max-w-[200px]', cell: b => <UnitCell bot={b} /> },
-            { key: 'agent', header: 'Agent · phiên bản', cell: b => <AgentVersion bot={b} /> },
-            { key: 'status', header: 'Trạng thái', cell: b => <StatusCell bot={b} /> },
-            { key: 'memory', header: 'Bộ nhớ', num: true, cell: b => <MemoryMeter memory={b.memory} /> },
-            { key: 'run', header: 'Thao tác đang chạy', cell: b => { const r = runningEventFor(events, b.key); return r ? <StatusText tone="run" icon="clock">{r.action} từ {eventTime(r)}</StatusText> : <span className="text-muted">—</span> } },
-            { key: 'open', header: <span className="sr-only">Mở</span>, num: true, cell: () => <Icon name="chevron" className="ml-auto text-muted" /> },
-          ]}
-          mobile={b => <MobileRow onOpen={() => changeTab('assistant', { id: b.key })} title={staffTitle(b)} aside={<BotStatus status={b.status} />} meta={`${staffSub(b)} · ${b.staff?.unit ?? 'Dùng chung'} · ${agentText(b)}`} />}
-        />
-      </Card>
+      {scoped || unitIds.length < 2 ? (
+        <>
+          <ChipRow shown={rows.length} total={everyRow.length}>
+            <Segments label="Lọc theo trạng thái" value={status} onChange={v => setFilter('status', v)} options={[{ value: '', label: 'Tất cả' }, ...statuses.map(s => ({ value: s, label: BOT_STATUS[s] }))]} />
+          </ChipRow>
+          {table}
+        </>
+      ) : (
+        <Tabs label="Đơn vị" value={tabId} onChange={t => setFilter('unit', t === 'all' ? '' : TENANTS[t].name)} panelClassName="flex flex-col gap-4"
+          tabs={[{ id: 'all', label: 'Tất cả' }, ...unitIds.map(t => ({ id: t, label: TENANTS[t].name }))]}>
+          <ChipRow shown={rows.length} total={countIn(tabId)}>
+            <Segments label="Lọc theo trạng thái" value={status} onChange={v => setFilter('status', v)} options={[{ value: '', label: 'Tất cả' }, ...statuses.map(s => ({ value: s, label: BOT_STATUS[s] }))]} />
+          </ChipRow>
+          {table}
+        </Tabs>
+      )}
     </>
   )
 }
@@ -366,7 +389,7 @@ const DEPT_OPTIONS = Object.entries(UNITS).flatMap(([unit, depts]) => depts.map(
 /** Lỗi từng trường của form cán bộ mới. Chỉ hiện sau khi người dùng rời trường hoặc bấm gửi. */
 function staffErrors(f, fleet, tenantId) {
   const phone = f.phone.replace(/\s+/g, '')
-  const account = f.username.includes('.') ? f.username : `${f.username}.${tenantId}`
+  const account = f.username.includes('.') ? f.username : `${f.username}.${accountSuffix(tenantId)}`
   return {
     salutation: !f.salutation && 'Chọn danh xưng.',
     username: !f.username.trim() ? 'Nhập tên người dùng.' : !/^[a-z0-9._-]+$/.test(f.username) ? 'Chỉ chữ thường không dấu, số, dấu chấm, gạch nối.' : fleet.some(b => b.account === account) && 'Tài khoản này đã có trợ lý.',
@@ -383,8 +406,8 @@ function staffErrors(f, fleet, tenantId) {
 function personFrom(f, tenantId) {
   const [unit, dept] = f.dept.split('|')
   return {
-    name: f.fullName.trim(), tenant: tenantId, account: f.username.includes('.') ? f.username : `${f.username}.${tenantId}`,
-    staff: { fullName: f.fullName.trim(), staffId: f.staffId, unit, dept, role: f.role, title: f.title.trim(), status: 'active', onboardedAt: '01/12', onboardedDays: 0, salutation: f.salutation },
+    name: f.fullName.trim(), tenant: tenantId, account: f.username.includes('.') ? f.username : `${f.username}.${accountSuffix(tenantId)}`,
+    staff: { fullName: f.fullName.trim(), staffId: f.staffId, unit, dept, role: f.role, title: f.title.trim(), status: 'active', onboardedAt: '07/12', onboardedDays: 0, salutation: f.salutation },
   }
 }
 
@@ -406,7 +429,7 @@ function NewStaffForm({ form, setForm, errors, touched, setTouched, tenantId }) 
     <div className="grid gap-4 sm:grid-cols-2">
       {field('salutation', 'Danh xưng', select('salutation', SALUTATIONS.map(v => ({ value: v, label: v })), 'Chọn danh xưng'))}
       {field('fullName', 'Họ và tên', text('fullName', { autoComplete: 'off' }))}
-      {field('username', 'Tên người dùng', text('username', { placeholder: 'vd. nva', autoComplete: 'off', spellCheck: false }), { hint: tenantId ? `Tài khoản sẽ là <tên>.${tenantId} nếu không ghi đuôi.` : undefined })}
+      {field('username', 'Tên người dùng', text('username', { placeholder: 'vd. nva', autoComplete: 'off', spellCheck: false }), { hint: tenantId ? `Tài khoản sẽ là <tên>.${accountSuffix(tenantId)} nếu không ghi đuôi.` : undefined })}
       {field('staffId', 'Mã cán bộ', text('staffId', { placeholder: 'vd. ABCD1234EF56', maxLength: 12, autoComplete: 'off', spellCheck: false, className: 'font-mono' }), { hint: '12 ký tự chữ in hoa hoặc số.' })}
       {field('email', 'Email công vụ', text('email', { type: 'email', placeholder: 'ten@hanoi.gov.vn', autoComplete: 'off' }), { optional: true })}
       {field('phone', 'Số điện thoại', text('phone', { type: 'tel', placeholder: '09xx xxx xxx', autoComplete: 'off' }), { optional: true })}
@@ -437,7 +460,7 @@ export function Onboard() {
   // Tenant của lần Onboard: tài khoản tenant dùng tenant của mình; tài khoản tổng theo cán bộ có sẵn hoặc theo Agent đã chọn.
   const pickedAgent = agentOf(agents, agentCode)
   const obTenant = scoped ? myTenant : source === 'existing' && picked ? picked.tenant : pickedAgent?.tenant ?? ''
-  const agentChoices = obTenant ? agents.filter(a => a.tenant === obTenant) : agents
+  const agentChoices = obTenant ? agents.filter(a => agentServes(a, obTenant)) : agents
   const errors = staffErrors(form, fleet, obTenant || 'tenant')
   const formValid = !Object.values(errors).some(Boolean)
   const person = source === 'existing' ? picked : source === 'new' && formValid && obTenant ? personFrom(form, obTenant) : null

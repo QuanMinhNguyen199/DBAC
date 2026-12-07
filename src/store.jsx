@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
-import { ALL_TENANTS, LOGIN_ACCOUNTS, TENANT, TENANTS, setCurrentTenant } from './tenant.js'
+import { ALL_TENANTS, LOGIN_ACCOUNTS, TENANT, TENANTS, agentServes, setCurrentTenant } from './tenant.js'
 import { ORPHAN_AGENTS, SNAPSHOT_AT, STAFF_NO_AGENT, baseBots, initialEvents, offBot } from './data.js'
 import { AD_SAMPLE, AGENTS, BATCH_E7, HKD_SLOTS, hashOf, initialMemory, planeOf } from './fixtures.js'
 import { ROLES, isRunning, assistantName, accountSlug } from './lib.js'
@@ -22,7 +22,7 @@ function buildDataset(scenario, fleet) {
   const sources = { metrics: 'ok', memory: 'ok', log: 'ok', harbor: 'ok', git: 'ok', mcp: 'ok' }
   let bots = fleet
   if (scenario === 'empty') bots = []
-  if (scenario === 'mixed') bots = [...fleet.map(b => b.name === 'Vũ Thị Nga' ? { ...b, status: 'unknown', memory: null } : b), offBot]
+  if (scenario === 'mixed') bots = [...fleet.map(b => b.key === 'b6' ? { ...b, status: 'unknown', memory: null } : b), offBot]
   if (scenario === 'metrics') {
     // DB còn danh sách và trạng thái đã tắt; trạng thái đo và bộ nhớ không xác định.
     sources.metrics = 'error'; sources.memory = 'error'
@@ -117,10 +117,10 @@ export function AppProvider({ children }) {
   const [events, setEvents] = useState(initialEvents)
   const [batches, setBatches] = useState({ e7: BATCH_E7 })
   const [sandboxes, setSandboxes] = useState({
-    'tro-ly-van-ban-cong-viec': { status: 'ready', running: 'v7', target: null },
-    'tro-ly-tax-a360': { status: 'off', running: 'v12', target: null },
-    'tro-ly-hkd-luat': { status: 'off', running: 'v3', target: null },
-    'tro-ly-ke-khai-thue': { status: 'off', running: 'v5', target: null },
+    'tro-ly-van-ban': { status: 'ready', running: 'dev-v4', target: null },
+    'tro-ly-tax-a360': { status: 'off', running: 'dev-v1', target: null },
+    'tro-ly-van-ban-cong-viec': { status: 'off', running: 'dev-v1', target: null },
+    'tro-ly-cbt': { status: 'off', running: 'dev-v1', target: null },
   })
   const [chats, setChats] = useState({})
   const [memory, setMemory] = useState({}) // khởi tạo lười theo trợ lý
@@ -150,7 +150,7 @@ export function AppProvider({ children }) {
   const bots = useMemo(() => scoped ? allBots.filter(b => b.tenant === tenant) : allBots, [allBots, scoped, tenant])
   const botKeys = useMemo(() => new Set(bots.map(b => b.key)), [bots])
   const visibleEvents = useMemo(() => scoped ? events.filter(e => e.tenant === tenant || e.bots?.some(k => botKeys.has(k))) : events, [events, scoped, tenant, botKeys])
-  const visibleAgents = useMemo(() => scoped ? agents.filter(a => (a.tenant ?? tenant) === tenant) : agents, [agents, scoped, tenant])
+  const visibleAgents = useMemo(() => scoped ? agents.filter(a => !a.tenant || agentServes(a, tenant)) : agents, [agents, scoped, tenant])
 
   /* URL ← state */
   useEffect(() => {
@@ -278,7 +278,7 @@ export function AppProvider({ children }) {
         const from = source && list.find(a => a.code === source)
         const branch = from ? clone(from.branch) : { persona: { 'AGENTS.md': '# Quy tắc làm việc\n', 'IDENTITY.md': '# Danh tính\n', 'SOUL.md': '# Tính cách\n', 'USER.md': '# Người dùng\n' }, model: { primary: 'gpt-4.1-mini', fallback: '' }, mcp: [], extra: {}, skills: [{ name: 'tim-kiem-van-ban', source: 'base' }] }
         branch.commit = hashOf(code + Date.now()).slice(0, 8)
-        return [...list, { code, name, desc, tenant: TENANT.id in TENANTS ? TENANT.id : from?.tenant ?? 'so', updatedAt: `04/12 ${nextTime()}`, base: from?.base ?? 'openclaw-base:2.4', branch, versions: [], createdBy: actor, clonedFrom: from ? `${from.code} @ ${from.branch.commit}` : null }]
+        return [...list, { code, name, desc, tenant: TENANT.id in TENANTS ? TENANT.id : from?.tenant ?? 'test', updatedAt: `04/12 ${nextTime()}`, base: from?.base ?? 'openclaw-base:2.4', branch, versions: [], createdBy: actor, clonedFrom: from ? `${from.code} @ ${from.branch.commit}` : null }]
       })
       announce(`Đã tạo Agent ${name} (thư mục agents/${code}/ trên nhánh ${TENANT.agentBranch}). Chưa có phiên bản nào được build.`)
     },
@@ -325,7 +325,7 @@ export function AppProvider({ children }) {
       setEvents(list => list.map(e => {
         if (e.id !== eventId || !e.onboard) return e
         const { key, person, agent, version } = e.onboard
-        setFleet(f => [...f, { key, name: person.name, account: person.account, memory: null, status: 'unknown', capacityGib: 5, agent, version, initials: person.name.split(' ').slice(-2).map(w => w[0]).join(''), measuredAt: '—', staff: person.staff ?? null }])
+        setFleet(f => [...f, { key, name: person.name, tenant: person.tenant, account: person.account, memory: null, status: 'starting', capacityGib: 5, agent, version, initials: person.name.split(' ').slice(-2).map(w => w[0]).join(''), measuredAt: '—', staff: person.staff ?? null }])
         return { ...e, status: 'success', step: undefined, endedAt: nextTime(), detail: 'Thao tác đã hoàn tất. Đang chờ số liệu đo mới của trợ lý.', bots: [key] }
       }))
     },

@@ -3,6 +3,7 @@ export const cx = (...parts) => parts.filter(Boolean).join(' ')
 export const BOT_STATUS = {
   active: 'Hoạt động',
   inactive: 'Không hoạt động',
+  starting: 'Đang khởi động',
   off: 'Đã tắt',
   unknown: 'Chưa có số liệu',
   noagent: 'Chưa có Agent',
@@ -16,7 +17,7 @@ export const STAFF_ROLES = ['Cấp Chuyên viên', 'Cấp Quản lý', 'Cấp L�
 export const SALUTATIONS = ['Anh', 'Chị', 'Ông', 'Bà']
 
 /** Agent · phiên bản dạng chữ; bot chạy image cũ (chưa đóng gói theo Agent) ghi “Bản cũ”. */
-export const agentText = bot => bot.legacy ? `Bản cũ ${bot.legacy.tag}` : `${bot.agent} ${bot.version}`
+export const agentText = bot => bot.legacy ? 'Bản cũ' : bot.agent ? `${bot.agent} ${bot.version}` : '—'
 
 export const ROLES = {
   admin: { account: 'aoc_admin', label: 'Quản trị' },
@@ -55,18 +56,25 @@ export const podName = bot => bot.assistant ?? `openclaw-agent-${accountSlug(bot
 export const assistantName = bot => `openclaw-${bot.assistant ?? accountSlug(bot)}`
 export const assistantShort = assistantName
 /**
- * Nhãn trợ lý trong danh sách và các tab (quyết định 07/12/2026): tên cán bộ, dòng phụ là mã cán bộ.
+ * Nhãn trợ lý trong danh sách và các tab: họ tên, dòng phụ là tài khoản (doc/07-12, cột Trợ lý).
+ * Tên trùng tài khoản (frappe.han) vẫn hiện cả hai dòng như dữ liệu thật.
  * Chi tiết trợ lý (panel, trang chi tiết) vẫn dùng tên openclaw-<username>. Trợ lý dùng chung không có cán bộ: dùng tên trợ lý.
  */
 export const staffTitle = bot => bot.staff?.fullName ?? bot.name
-export const staffSub = bot => bot.staff?.staffId ?? bot.account
+export const staffSub = bot => bot.account
 /** Đối tượng của một thao tác: một trợ lý có cán bộ thì ghi tên cán bộ, còn lại giữ phạm vi đã ghi. */
 export const eventTarget = (e, bots) => {
   const bot = e.bots?.length === 1 ? bots.find(b => b.key === e.bots[0]) : null
   return bot?.staff ? bot.staff.fullName : e.target
 }
 export const byName = (a, b) => a.name.localeCompare(b.name, 'vi')
-export const eventTime = e => e.day === 'yesterday' ? `Hôm qua ${e.time}` : e.time
+/** Ngày của bản ghi theo ngày mẫu 07/12/2026: 'today' và 'yesterday' đổi ra ngày/tháng cụ thể. */
+export const EVENT_DAYS = { today: { date: '07/12' }, yesterday: { date: '06/12' } }
+/** Mốc thao tác dạng “07/12 09:15”, cùng kiểu với “Ngừng từ 05/12 14:30”. */
+export const eventTime = e => `${EVENT_DAYS[e.day]?.date ?? ''} ${e.time}`.trim()
+/** Khóa sắp xếp: mới nhất trước. */
+export const eventOrder = e => (e.day === 'yesterday' ? 0 : 1) * 1440 + Number(e.time.slice(0, 2)) * 60 + Number(e.time.slice(3, 5))
+export const byNewest = (a, b) => eventOrder(b) - eventOrder(a)
 export const isRunning = e => e.status === 'pending'
 
 /**

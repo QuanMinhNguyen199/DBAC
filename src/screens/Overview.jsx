@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { HISTORY_ANNOTATION, history24h } from '../data.js'
+import { HISTORY_ANNOTATION, historyFor } from '../data.js'
 import { TENANT } from '../tenant.js'
 import { useApp, runningEventFor, eventsFor } from '../store.jsx'
 import { BOT_STATUS, assistantName, byName, cx, eventTarget, eventTime, formatGib, staffSub, staffTitle, usedGib } from '../lib.js'
@@ -69,7 +69,7 @@ const ArrowLink = ({ label, onClick }) => <IconButton icon="arrow" label={label}
 /* ---------- Thẻ cột theo giờ: số trợ lý hoạt động, thanh bo tròn ---------- */
 
 /** Giá trị theo từng giờ từ đường bậc thang: lấy điểm đo gần nhất trước mốc giờ đó. */
-function hourlyBars() {
+function hourlyBars(history24h) {
   const at = minute => [...history24h].reverse().find(p => p.minute <= minute)?.value
   const hours = Array.from({ length: 24 }, (_, i) => ({ minute: 18 + i * 60, label: `${String((10 + i) % 24).padStart(2, '0')}:00` }))
   const bars = hours.map(h => ({ ...h, value: at(h.minute) }))
@@ -78,12 +78,18 @@ function hourlyBars() {
 }
 
 function HourlyCard() {
-  const { sources, snapshot, retrySource, loading, changeTab, counts } = useApp()
-  const bars = hourlyBars()
-  const min = bars.reduce((m, b) => b.value < m.value ? b : m)
+  const { sources, snapshot, retrySource, loading, changeTab, counts, bots } = useApp()
+  const bars = hourlyBars(historyFor(bots))
+  // Trục đứng theo tổng trợ lý của phạm vi đang xem, chia 3 khoảng số nguyên.
+  const step = Math.max(1, Math.ceil(counts.total / 3))
+  const top = step * 3
+  const showMark = bots.some(b => HISTORY_ANNOTATION.bots.includes(b.key))
+  const lowest = bars.reduce((m, b) => b.value < m.value ? b : m)
+  // Số không đổi suốt 24 giờ thì không có điểm “thấp nhất” để đánh dấu.
+  const min = bars.some(b => b.value !== bars[0].value) ? lowest : null
   const now = bars[bars.length - 1]
-  const markIndex = bars.findIndex(b => b.minute >= HISTORY_ANNOTATION.minute)
-  const summary = `Hiện ${now.value} trợ lý lúc ${now.label}. Giữ 27–28 trong đêm; thấp nhất ${min.value} lúc ${min.label}, sau khi ${HISTORY_ANNOTATION.name} bắt đầu lúc ${HISTORY_ANNOTATION.time}. Trùng thời điểm chưa đủ để kết luận nguyên nhân.`
+  const markIndex = showMark ? bars.findIndex(b => b.minute >= HISTORY_ANNOTATION.minute) : -1
+  const summary = `Hiện ${now.value} trợ lý lúc ${now.label}; ${min ? `thấp nhất ${min.value} lúc ${min.label}` : `giữ ${now.value} suốt 24 giờ`}.${showMark ? ` Có ${HISTORY_ANNOTATION.name} lúc ${HISTORY_ANNOTATION.time}; trùng thời điểm chưa đủ để kết luận nguyên nhân.` : ''}`
   return (
     <Card aria-labelledby="hourly-title" clickable className="area-hourly flex flex-col">
       <CardHeader id="hourly-title" title="Số trợ lý hoạt động, 24 giờ">
@@ -99,16 +105,16 @@ function HourlyCard() {
               <span className="text-[14px] text-muted">trợ lý đang hoạt động lúc {now.label}</span>
             </div>
             <div role="img" aria-label={summary} className="relative mt-5 grid min-h-[180px] flex-1 grid-cols-[28px_minmax(0,1fr)] gap-2">
-              <div aria-hidden="true" className="flex flex-col justify-between pb-6 text-right text-[12px] text-muted tabular-nums"><span>30</span><span>20</span><span>10</span><span>0</span></div>
+              <div aria-hidden="true" className="flex flex-col justify-between pb-6 text-right text-[12px] text-muted tabular-nums">{[3, 2, 1, 0].map(k => <span key={k}>{k * step}</span>)}</div>
               <div aria-hidden="true" className="relative flex items-stretch gap-[3px]">
                 {bars.map((b, i) => (
                   <div key={b.minute} className="relative flex min-w-0 flex-1 flex-col items-center">
                     {i === markIndex && <span className="absolute -top-6 right-0 z-10 rounded-control bg-surface px-2 py-0.5 text-[11px] font-medium whitespace-nowrap text-ink shadow-[inset_0_0_0_1px_var(--color-line)]">{HISTORY_ANNOTATION.name} · {HISTORY_ANNOTATION.time}</span>}
                     <div className="relative w-full flex-1">
                       <span className="absolute inset-x-0 bottom-0 mx-auto h-full w-px border-l border-dashed border-control/60" />
-                      <span className={cx('absolute inset-x-0 bottom-0 mx-auto w-[min(6px,70%)] rounded-full', b.now ? 'bg-action' : b === min ? 'bg-warn' : 'bg-meter/50')} style={{ height: `${(b.value / 30) * 100}%` }} />
-                      {b.now && <span className="absolute inset-x-0 -mt-7 mx-auto w-max rounded-control bg-action px-2 text-[12px] font-medium text-on-action tabular-nums" style={{ bottom: `calc(${(b.value / 30) * 100}% + 6px)` }}>{b.value}</span>}
-                      {b === min && <span className="absolute inset-x-0 mx-auto w-max text-[12px] font-medium text-warn tabular-nums" style={{ bottom: `calc(${(b.value / 30) * 100}% + 4px)` }}>{b.value}</span>}
+                      <span className={cx('absolute inset-x-0 bottom-0 mx-auto w-[min(6px,70%)] rounded-full', b.now ? 'bg-action' : b === min ? 'bg-warn' : 'bg-meter/50')} style={{ height: `${(b.value / top) * 100}%` }} />
+                      {b.now && <span className="absolute inset-x-0 -mt-7 mx-auto w-max rounded-control bg-action px-2 text-[12px] font-medium text-on-action tabular-nums" style={{ bottom: `calc(${(b.value / top) * 100}% + 6px)` }}>{b.value}</span>}
+                      {b === min && <span className="absolute inset-x-0 mx-auto w-max text-[12px] font-medium text-warn tabular-nums" style={{ bottom: `calc(${(b.value / top) * 100}% + 4px)` }}>{b.value}</span>}
                     </div>
                     <span className="mt-2 h-4 text-[11px] whitespace-nowrap text-muted">{b.now ? 'Nay' : i % 6 === 0 ? b.label : ''}</span>
                   </div>
@@ -118,9 +124,9 @@ function HourlyCard() {
             {/* Chú giải: mỗi màu cột nghĩa là gì; mốc thao tác chỉ ghi trùng thời điểm, không kết luận nguyên nhân. */}
             <ul className="m-0 mt-3 flex list-none flex-wrap items-center gap-x-5 gap-y-1 p-0 text-[13px] text-muted">
               <li className="flex items-center gap-1.5"><span aria-hidden="true" className="h-3 w-1.5 rounded-full bg-meter/50" />Số trợ lý hoạt động mỗi giờ</li>
-              <li className="flex items-center gap-1.5"><span aria-hidden="true" className="h-3 w-1.5 rounded-full bg-warn" />Thấp nhất: {min.value} lúc {min.label}</li>
+              {min && <li className="flex items-center gap-1.5"><span aria-hidden="true" className="h-3 w-1.5 rounded-full bg-warn" />Thấp nhất: {min.value} lúc {min.label}</li>}
               <li className="flex items-center gap-1.5"><span aria-hidden="true" className="h-3 w-1.5 rounded-full bg-action" />Hiện tại</li>
-              <li>Nhãn trên cột: thao tác diễn ra lúc đó</li>
+              {showMark && <li>Nhãn trên cột: thao tác diễn ra lúc đó</li>}
             </ul>
           </div>
         )}

@@ -6,12 +6,19 @@ import { DataTable, IdentityCell, MobileRow } from '../components/DataTable.jsx'
 import { BotStatus, Button, Card, CardHeader, CopyButton, EmptyNote, Icon, IconButton, InlineError, MemoryLevel, MemoryMeter, Mono, SearchInput, Segments, Select, StatusText } from '../components/ui.jsx'
 
 const PAGE_SIZE = 25
-const STATUS_ORDER = { inactive: 0, unknown: 1, active: 2, off: 3, noagent: 4 }
+/**
+ * Thứ tự “Cần xử lý trước”: không hoạt động (biết lúc ngừng) → đang khởi động → chưa có số liệu → hoạt động → đã tắt.
+ * Theo doc/07-12 mục 6: dòng “hơn 7 ngày” và “Chưa có Agent” luôn nằm cuối.
+ */
+const STATUS_ORDER = { inactive: 0, starting: 1, unknown: 2, active: 3, off: 4, stale: 5, noagent: 6 }
+/** Tooltip hiện khi rê chuột và khi focus bằng bàn phím. */
+const TIP_EVENTS = { hover: true, focus: true, touch: false }
+const statusRank = b => STATUS_ORDER[b.stale ? 'stale' : b.status]
 /** Giá trị bộ lọc Agent cho trợ lý chạy image cũ (chưa đóng gói theo Agent). */
 export const LEGACY_FILTER = '__legacy'
 const staffText = b => `${assistantName(b)} ${b.account} ${b.staff?.staffId ?? ''} ${b.staff?.fullName ?? ''}`
 export const SORTS = {
-  attention: { label: 'Cần xử lý trước', fn: (a, b) => STATUS_ORDER[a.status] - STATUS_ORDER[b.status] || byName(a, b) },
+  attention: { label: 'Cần xử lý trước', fn: (a, b) => statusRank(a) - statusRank(b) || byName(a, b) },
   name: { label: 'Tên A–Z', fn: byName },
   usage: { label: 'Bộ nhớ dùng nhiều trước', fn: (a, b) => (b.memory ?? -1) - (a.memory ?? -1) || byName(a, b) },
 }
@@ -31,17 +38,19 @@ export function UnitCell({ bot }) {
 }
 
 /** Thanh công cụ: tìm trong bảng, lọc Agent, sắp xếp; children là hành động thêm. */
-export function ListToolbar({ sortOptions, defaultSort, children }) {
+export function ListToolbar({ sortOptions, defaultSort, children, hideUnit }) {
   const { bots, q, agent, unit, sort, setFilter } = useApp()
   const agents = [...new Set(bots.map(b => b.agent).filter(Boolean))]
   const units = [...new Set(bots.map(b => b.staff?.unit).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'vi'))
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <SearchInput label="Lọc danh sách theo tên trợ lý, tài khoản, họ tên hoặc mã cán bộ" placeholder="Họ tên, mã cán bộ hoặc trợ lý" value={q} onChange={e => setFilter('q', e.target.value)} className="w-full sm:w-72" />
-      <Select label="Đơn vị" value={unit} onChange={e => setFilter('unit', e.target.value)} className="min-w-[10rem] flex-1 sm:flex-none">
-        <option value="">Mọi đơn vị</option>
-        {units.map(u => <option key={u} value={u}>{u}</option>)}
-      </Select>
+      <SearchInput label="Lọc danh sách theo họ tên hoặc tài khoản" placeholder="Họ tên hoặc tài khoản" value={q} onChange={e => setFilter('q', e.target.value)} className="w-full sm:w-72" />
+      {!hideUnit && units.length > 1 && (
+        <Select label="Đơn vị" value={unit} onChange={e => setFilter('unit', e.target.value)} className="min-w-[10rem] flex-1 sm:flex-none">
+          <option value="">Mọi đơn vị</option>
+          {units.map(u => <option key={u} value={u}>{u}</option>)}
+        </Select>
+      )}
       <Select label="Agent" value={agent} onChange={e => setFilter('agent', e.target.value)} className="min-w-[10rem] flex-1 sm:flex-none">
         <option value="">Mọi Agent</option>
         {agents.map(a => <option key={a} value={a}>{a}</option>)}
@@ -91,17 +100,22 @@ function SourceErrors({ memoryOnly }) {
 }
 
 
-/** Agent · phiên bản: liên kết về đúng chi tiết phiên bản (§4 điều hướng theo ngữ cảnh). */
+/**
+ * Cột Agent (doc/07-12 mục 3): tên Agent, dưới là phiên bản; Bản cũ chỉ ghi chữ xám, tooltip là tên image;
+ * chưa có Agent ghi “—”. Tên Agent dài được xuống dòng, không cắt.
+ */
 export function AgentVersion({ bot }) {
-  const { changeTab } = useApp()
+  const { changeTab, allAgents } = useApp()
   if (bot.legacy) return (
-    <Tooltip label={`Image ${bot.legacy.image}`} multiline maw={320}>
-      <span tabIndex={0} className="block leading-5"><span className="text-muted">Bản cũ</span><br /><Mono className="text-muted">{bot.legacy.tag}</Mono></span>
+    <Tooltip label={bot.legacy.image} events={TIP_EVENTS}>
+      <span tabIndex={0} className="cursor-help text-muted">Bản cũ</span>
     </Tooltip>
   )
+  if (!bot.agent) return <span className="text-muted">—</span>
+  const name = allAgents.find(a => a.code === bot.agent)?.name ?? bot.agent
   return (
-    <button type="button" onClick={() => changeTab('agent', { id: bot.agent, version: bot.version })} className="block text-left leading-5 hover:underline underline-offset-4">
-      <Mono>{bot.agent}</Mono><br /><Mono className="text-muted">{bot.version}</Mono>
+    <button type="button" onClick={() => changeTab('agent', { id: bot.agent, version: bot.version })} className="block max-w-[260px] text-left leading-5 hover:underline underline-offset-4">
+      <span className="block">{name}</span><Mono className="text-muted">{bot.version}</Mono>
     </button>
   )
 }
@@ -123,13 +137,28 @@ export function OnboardCell({ bot }) {
   return <span className="block leading-5 tabular-nums">{bot.staff.onboardedAt}<span className="block text-[14px] text-muted">{bot.staff.onboardedDays} ngày trước</span></span>
 }
 
-/** Trạng thái kèm thời điểm ngừng (trợ lý không hoạt động) hoặc nguồn (đã tắt theo DB). */
-export function StatusCell({ bot }) {
+/** Khoảng thời gian cạnh trạng thái và tooltip của nó (doc/07-12 mục 2). */
+export function statusTime(bot) {
+  if (bot.status === 'active' && bot.upFor) return [bot.upFor, `Chạy được ${bot.upFor}`]
+  if (bot.status === 'inactive' && bot.stale) return [bot.downFor, 'Không thấy Agent chạy trong 7 ngày']
+  if (bot.status === 'inactive' && bot.downSince) return [bot.downFor, `Ngừng từ ${bot.downSince}`]
+  if (bot.status === 'off') return ['Theo DB', 'Đã tắt theo cơ sở dữ liệu AOC']
+  return null
+}
+
+/** Trạng thái kèm khoảng thời gian chữ xám; rê chuột hoặc focus vào khoảng thời gian để xem mốc cụ thể. */
+export function StatusCell({ bot, plain }) {
+  const time = statusTime(bot)
+  // plain: dùng trong dòng mobile (cả dòng là một nút), không đặt phần tử focus được bên trong.
+  if (plain) return <span className="flex flex-wrap items-baseline gap-x-2"><BotStatus status={bot.status} />{time && <span className="text-[14px] text-muted">{time[0]}</span>}</span>
   return (
-    <span className="flex flex-col items-start gap-0.5">
+    <span className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
       <BotStatus status={bot.status} />
-      {bot.status === 'off' && <span className="text-[14px] text-muted">Theo DB</span>}
-      {bot.status === 'inactive' && bot.downSince && <span className="text-[14px] text-muted whitespace-nowrap">từ {bot.downSince} · {bot.downFor}</span>}
+      {time && (
+        <Tooltip label={time[1]} events={TIP_EVENTS}>
+          <span tabIndex={0} className="cursor-help text-[14px] whitespace-nowrap text-muted">{time[0]}</span>
+        </Tooltip>
+      )}
     </span>
   )
 }
@@ -143,7 +172,7 @@ export function AgentsScreen() {
     <>
       <ChipRow shown={status === 'noagent' ? noAgentRows.length : rows.length} total={status === 'noagent' ? staffNoAgent.length : bots.length} unit={status === 'noagent' ? 'cán bộ' : 'trợ lý'}>
         <Segments label="Lọc theo trạng thái" value={status} onChange={v => setFilter('status', v)}
-          options={[{ value: '', label: 'Tất cả' }, ...['inactive', 'active', 'off', 'unknown'].map(s => ({ value: s, label: BOT_STATUS[s] })), { value: 'high', label: 'Bộ nhớ từ 80%' }, ...(staffNoAgent.length ? [{ value: 'noagent', label: BOT_STATUS.noagent }] : [])]} />
+          options={[{ value: '', label: 'Tất cả' }, ...['inactive', 'active', 'starting', 'off', 'unknown'].filter(s => s === 'inactive' || s === 'active' || bots.some(b => b.status === s)).map(s => ({ value: s, label: BOT_STATUS[s] })), { value: 'high', label: 'Bộ nhớ từ 80%' }, ...(staffNoAgent.length ? [{ value: 'noagent', label: BOT_STATUS.noagent }] : [])]} />
       </ChipRow>
       {status === 'noagent' ? <NoAgentTable rows={noAgentRows} /> : <>
       <SourceErrors />
@@ -153,11 +182,11 @@ export function AgentsScreen() {
           page={Number(page) || 1} pageSize={PAGE_SIZE} onPage={n => setFilter('page', String(n))} unit="trợ lý"
           empty={bots.length ? <NoMatch /> : <NoBots />}
           columns={[
-            { key: 'who', header: 'Cán bộ · mã cán bộ', className: 'w-[22%] max-w-0', cell: b => <IdentityCell title={staffTitle(b)} sub={staffSub(b)} onOpen={() => openPanel('bot', b.key)} /> },
+            { key: 'who', header: 'Trợ lý', className: 'w-[22%] max-w-0', cell: b => <IdentityCell title={staffTitle(b)} sub={staffSub(b)} onOpen={() => openPanel('bot', b.key)} /> },
             { key: 'unit', header: 'Đơn vị · phòng ban', className: 'max-w-[220px]', cell: b => <UnitCell bot={b} /> },
             { key: 'status', header: 'Trạng thái', cell: b => <StatusCell bot={b} /> },
             { key: 'memory', header: 'Bộ nhớ dài hạn', num: true, cell: b => <MemoryMeter memory={b.memory} /> },
-            { key: 'agent', header: 'Agent · phiên bản', cell: b => <AgentVersion bot={b} /> },
+            { key: 'agent', header: 'Agent', cell: b => <AgentVersion bot={b} /> },
             { key: 'onboard', header: 'Ngày Onboard', className: 'whitespace-nowrap', cell: b => <OnboardCell bot={b} /> },
             { key: 'action', header: <span className="sr-only">Việc cần làm</span>, num: true, cell: b => <NeededAction bot={b} /> },
           ]}
@@ -199,7 +228,7 @@ function OrphanAgents() {
   const text = `Agent không gắn trợ lý nào trong AOC (namespace ${TENANT.namespace}):\n${orphanAgents.map(a => `- ${a.name}: ${BOT_STATUS[a.status]} ${a.since}`).join('\n')}\nNhờ DevOps kiểm tra và gỡ nếu không còn dùng.`
   return (
     <Card aria-labelledby="orphan-title">
-      <CardHeader id="orphan-title" title={`Agent không rõ chủ (${orphanAgents.length})`} meta="Đang chạy nhưng không gắn trợ lý nào trong AOC. Báo DevOps kiểm tra.">
+      <CardHeader id="orphan-title" title="Agent không rõ chủ" meta="Đang chạy nhưng không gắn trợ lý nào trong AOC. Báo DevOps kiểm tra.">
         <CopyButton text={text} label="Sao chép nội dung báo DevOps" />
       </CardHeader>
       <ul className="m-0 list-none px-6 pb-5">

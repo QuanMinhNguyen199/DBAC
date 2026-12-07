@@ -70,7 +70,7 @@ function GlobalSearch({ inputRef }) {
       <Combobox store={combobox} onOptionSubmit={key => { openPanel('bot', key); combobox.closeDropdown() }} transitionProps={{ transition: 'pop-top-left', duration: 160 }}
         radius="lg" shadow="lg">
         <Combobox.Target>
-          <TextInput ref={inputRef} aria-label="Tìm trợ lý theo họ tên, mã cán bộ hoặc tài khoản" placeholder="Tìm cán bộ, mã cán bộ" autoComplete="off" value={query}
+          <TextInput ref={inputRef} aria-label="Tìm trợ lý theo họ tên hoặc tài khoản" placeholder="Họ tên hoặc tài khoản" autoComplete="off" value={query}
             leftSection={<Icon name="search" />} rightSectionWidth={64}
             rightSection={<kbd className="hidden rounded-md border border-line px-1.5 font-sans text-[12px] whitespace-nowrap text-muted md:inline">Ctrl K</kbd>}
             onChange={e => { setQuery(e.currentTarget.value); combobox.openDropdown() }}

@@ -8,7 +8,7 @@ import { PageTitle, SrTitle } from '../components/Shell.jsx'
 import { DataTable, IdentityCell, MobileRow } from '../components/DataTable.jsx'
 import { BotStatus, Button, Card, CardHeader, Chip, DemoBox, EmptyNote, Icon, IconButton, InlineError, KeyValues, Mono, ResultStatus, SearchInput, Select, StatusText } from '../components/ui.jsx'
 import { PermissionNote } from './AgentWs.jsx'
-import { TENANTS, TENANT_IDS } from '../tenant.js'
+import { TENANTS, TENANT_IDS, agentServes } from '../tenant.js'
 
 /* ======================================================================
  * T03. Cấu hình & Upgrade: chọn phiên bản đích → chọn trợ lý → xem lại → theo dõi lô.
@@ -27,7 +27,7 @@ export default function Upgrade() {
   // Phiên bản đích theo tenant: tài khoản tenant chỉ thấy Agent của mình; tài khoản tổng chọn tenant trước rồi mới chọn Agent.
   const [pickTenant, setPickTenant] = useState('')
   const upTenant = scoped ? myTenant : (pickTenant || agentOf(agents, agentParam)?.tenant || '')
-  const tenantAgents = upTenant ? agents.filter(a => a.tenant === upTenant) : []
+  const tenantAgents = upTenant ? agents.filter(a => agentServes(a, upTenant)) : []
   const bots = upTenant ? allBots.filter(b => b.tenant === upTenant) : allBots
   const [threads, setThreads] = useState('5')
   const [q, setQ] = useState('')
@@ -90,7 +90,7 @@ export default function Upgrade() {
       <div className="grid min-w-0 gap-6">
       <Step n={1} title="Chọn phiên bản đích" headingRef={targetRef}>
         {!harborOk && <InlineError title="Không tải được phiên bản từ Harbor" detail="Chưa chọn được đích. Lựa chọn trợ lý vẫn được giữ." />}
-        <div ref={pickRef} className="attn flex flex-wrap gap-2 justify-self-start rounded-control">
+        <div ref={pickRef} className="attn flex max-w-full flex-wrap gap-2 justify-self-start rounded-control">
           {!scoped && (
             <Select label="Tenant" value={upTenant} onChange={e => {
               const t = e.target.value

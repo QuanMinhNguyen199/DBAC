@@ -116,7 +116,7 @@ export function StatusText({ tone = 'quiet', icon, children }) {
   )
 }
 
-const BOT_LOOK = { active: ['quiet'], inactive: ['neg', 'alert'], off: ['quiet', 'power'], unknown: ['quiet', 'help'], noagent: ['quiet', 'info'] }
+const BOT_LOOK = { active: ['quiet'], inactive: ['neg', 'alert'], starting: ['run', 'clock'], off: ['quiet', 'power'], unknown: ['quiet', 'help'], noagent: ['quiet', 'info'] }
 export function BotStatus({ status }) {
   const [tone, icon] = BOT_LOOK[status]
   return <StatusText tone={tone} icon={icon}>{BOT_STATUS[status]}</StatusText>

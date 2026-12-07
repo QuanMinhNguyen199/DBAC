@@ -218,6 +218,8 @@ body {
   .dt td.dt-mobile { display: none; }
 
   @container (width < 640px) {
+    /* Bảng thành danh sách khối: không để tiêu đề dài (truncate) đẩy bảng rộng hơn khung. */
+    .dt, .dt tbody { display: block; width: 100%; }
     .dt thead { display: none; }
     .dt tbody tr { display: block; border-bottom: 1px solid var(--color-rule); }
     .dt tbody tr:last-child { border-bottom: 0; }
@@ -309,7 +311,7 @@ details.motion-details[open]::details-content { block-size: auto; }
 /* Dòng bảng: tên trợ lý là đích chính, bấm chỗ nào trên dòng cũng mở chi tiết. */
 .dt tbody tr:has(.card-link) { position: relative; cursor: pointer; }
 .dt tbody tr .card-link::after { content: ""; position: absolute; inset: 0; z-index: 1; }
-.dt tbody tr:has(.card-link) :is(a, button, input, select, label):not(.card-link) { position: relative; z-index: 2; }
+.dt tbody tr:has(.card-link) :is(a, button, input, select, label, [tabindex="0"]):not(.card-link) { position: relative; z-index: 2; }
 
 /* Card trắng với một lớp viền, không phủ gradient hoặc nhiều lớp bóng. */
 .card { box-shadow: none; }

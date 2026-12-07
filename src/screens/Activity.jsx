@@ -33,7 +33,7 @@ function Filters() {
       </Select>
       <Select label="Thời gian" value={time} onChange={e => setFilter('time', e.target.value)}>
         <option value="">24 giờ qua</option>
-        <option value="today">Hôm nay</option>
+        <option value="today">Ngày 07/12</option>
       </Select>
     </>
   )
@@ -86,7 +86,7 @@ export default function ActivityScreen() {
               { key: 'time', header: 'Bắt đầu', className: 'whitespace-nowrap tabular-nums', cell: e => eventTime(e) },
               { key: 'action', header: 'Thao tác', cell: e => <IdentityCell title={e.action} onOpen={() => openPanel('event', e.id)} /> },
               { key: 'target', header: 'Cán bộ / phạm vi', className: 'max-w-[220px]', cell: e => eventTarget(e, bots) },
-              { key: 'unit', header: 'Đơn vị', className: 'max-w-[180px]', cell: e => unitOf(e) ?? <span className="text-muted">—</span> },
+              { key: 'unit', header: 'Đơn vị', className: 'whitespace-nowrap', cell: e => unitOf(e) ?? <span className="text-muted">—</span> },
               { key: 'actor', header: 'Người làm', cell: e => <span className="text-muted">{e.actor}</span> },
               { key: 'result', header: 'Kết quả', cell: e => <span className="flex flex-col items-start gap-0.5"><ResultStatus status={e.status} />{e.kind === 'system' && <span className="text-[13px] text-muted">Sự kiện hệ thống</span>}</span> },
               { key: 'note', header: 'Mô tả', className: 'min-w-[220px] text-[14px] text-muted', cell: e => eventNote(e, events) },

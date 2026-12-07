@@ -48,7 +48,6 @@ export default function Plane() {
   if (!can.act) return <PermissionNote title="Kết nối Plane" text="Lấy key và áp dụng Plane dành cho vai trò vận hành." />
 
   const all = bots.filter(b => b.staff && plane[b.key] && b.status !== 'off')
-  const count = s => all.filter(b => plane[b.key].state === s).length
   const rows = all.filter(b => (!filter || plane[b.key].state === filter) && includesText(`${assistantName(b)} ${b.account} ${b.staff.staffId} ${b.staff.fullName}`, q))
   const picked = all.filter(b => selected.includes(b.key))
   const canSync = picked.filter(b => plane[b.key].state !== 'applied')
@@ -68,10 +67,10 @@ export default function Plane() {
       <div className="flex flex-wrap items-center gap-2">
         <SearchInput label="Tìm trợ lý" placeholder="Họ tên, mã cán bộ hoặc trợ lý" value={q} onChange={e => setQ(e.target.value)} className="w-full sm:w-72" />
         <Segments label="Lọc theo trạng thái Plane" value={filter} onChange={setFilter} options={[
-          { value: '', label: `Tất cả ${all.length}` },
-          { value: 'nokey', label: `Chưa lấy key ${count('nokey')}` },
-          { value: 'synced', label: `Có key, chưa áp dụng ${count('synced')}` },
-          { value: 'applied', label: `Đã có MCP Plane ${count('applied')}` },
+          { value: '', label: 'Tất cả' },
+          { value: 'nokey', label: 'Chưa lấy key' },
+          { value: 'synced', label: 'Có key, chưa áp dụng' },
+          { value: 'applied', label: 'Đã có MCP Plane' },
         ]} />
       </div>
 
