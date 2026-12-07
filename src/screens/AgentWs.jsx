@@ -1,10 +1,10 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { useApp, agentOf, botsUsing, latestReady, readyVersions, versionIn } from '../store.jsx'
-import { BASE_LATEST, MCP_CATALOG, MODELS, PERSONA_FILES, mcpInfo } from '../fixtures.js'
-import { cx, includesText, assistantName } from '../lib.js'
+import { BASE_LATEST, MCP_CATALOG, MODELS, PERSONA_FILES, STAFF_PLACEHOLDERS, mcpInfo, placeholderIssues } from '../fixtures.js'
+import { cx, includesText, assistantName, staffSub, staffTitle } from '../lib.js'
 import { Loader } from '@mantine/core'
 import { PageTitle, SrTitle } from '../components/Shell.jsx'
-import { TENANT } from '../tenant.js'
+import { TENANT, tenantProfile } from '../tenant.js'
 import { DataTable, IdentityCell, MobileRow } from '../components/DataTable.jsx'
 import { BotStatus, Breadcrumb, BuildState, Button, Card, CardHeader, CopyButton, DemoBox, EmptyNote, Field, Icon, IconButton, InlineError, KeyValues, MemoryMeter, Meter, Mono, SearchInput, Segments, Select, Tabs, TextArea, TextInput, Toggle } from '../components/ui.jsx'
 
@@ -312,7 +312,7 @@ function AgentBuilds({ agent }) {
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <h2 className="m-0 text-[18px] font-medium">Merge request {v.mr} · commit <Mono className="text-[16px]">{v.commit}</Mono></h2>
-              <p className="m-0 text-[14px] text-muted">Vào nhánh <Mono>{TENANT.agentBranch}</Mono> · gửi lúc {v.at} bởi {v.by}</p>
+              <p className="m-0 text-[14px] text-muted">Vào nhánh <Mono>{tenantProfile(agent.tenant).agentBranch}</Mono> · gửi lúc {v.at} bởi {v.by}</p>
             </div>
             <BuildState state={v.state} />
           </div>
@@ -367,12 +367,12 @@ function AgentAssistants({ agent }) {
       <DataTable label="Trợ lý sử dụng Agent" rows={rows} rowKey={b => b.key}
         empty={<EmptyNote>Chưa có trợ lý dùng {ver ? `phiên bản ${ver}` : 'Agent này'}. Đây là trạng thái bình thường của bản vừa build.</EmptyNote>}
         columns={[
-          { key: 'who', header: 'Trợ lý', cell: b => <IdentityCell mono title={assistantName(b)} sub={b.account} onOpen={() => openPanel('bot', b.key)} /> },
+          { key: 'who', header: 'Cán bộ · mã cán bộ', cell: b => <IdentityCell title={staffTitle(b)} sub={staffSub(b)} onOpen={() => openPanel('bot', b.key)} /> },
           { key: 'v', header: 'Phiên bản', cell: b => <span className="font-medium">{b.version}</span> },
           { key: 's', header: 'Trạng thái', cell: b => <BotStatus status={b.status} /> },
           { key: 'm', header: 'Bộ nhớ', num: true, cell: b => <MemoryMeter memory={b.memory} /> },
         ]}
-        mobile={b => <MobileRow onOpen={() => openPanel('bot', b.key)} title={assistantName(b)} aside={<BotStatus status={b.status} />} meta={`${b.account} · ${b.version}`} />}
+        mobile={b => <MobileRow onOpen={() => openPanel('bot', b.key)} title={staffTitle(b)} aside={<BotStatus status={b.status} />} meta={`${staffSub(b)} · ${b.version}`} />}
       />
     </Card>
   )
@@ -489,7 +489,10 @@ export function AgentEditor() {
   const check = () => {
     const list = []
     if (jsonErr) list.push({ section: 'json', file: 'openclaw.json', text: jsonErr })
-    PERSONA_FILES.forEach(f => { if (!draft.persona[f].trim()) list.push({ section: 'persona', file: f, text: 'File trống.' }) })
+    PERSONA_FILES.forEach(f => {
+      if (!draft.persona[f].trim()) list.push({ section: 'persona', file: f, text: 'File trống.' })
+      placeholderIssues(draft.persona[f]).forEach(text => list.push({ section: 'persona', file: f, text }))
+    })
     draft.skills.filter(s => s.source === 'agent').forEach(s => {
       if (!/^[a-z0-9-]+$/.test(s.name)) list.push({ section: 'skills', file: s.name || '(chưa đặt tên)', text: 'Tên skill chỉ gồm chữ thường, số, gạch nối.' })
       if (!/^# /m.test(s.content)) list.push({ section: 'skills', file: s.name, text: 'Thiếu tiêu đề cấp 1 (# …).' })
@@ -516,7 +519,7 @@ export function AgentEditor() {
   return (
     <>
       <PageTitle title={`Sửa ${agent.name}`} back={{ label: `Về ${agent.name}`, onClick: () => changeTab('agent', { id: agent.code }) }} meta={<>
-        <span>Nhánh <Mono>{TENANT.agentBranch}</Mono> @ <Mono>{base.commit}</Mono></span><span aria-hidden="true">·</span>
+        <span>Nhánh <Mono>{tenantProfile(agent.tenant).agentBranch}</Mono> @ <Mono>{base.commit}</Mono></span><span aria-hidden="true">·</span>
         <span className={cx(dirty && 'font-medium text-ink')}>{dirty ? `${changes.length} thay đổi chưa lưu` : 'Chưa có thay đổi'}</span>
       </>}>
         <CheckButton checking={checking} issues={issues} onClick={runCheck} />
@@ -543,7 +546,7 @@ export function AgentEditor() {
           <h2 ref={headingRef} tabIndex={-1} className="m-0 text-[18px] font-medium outline-none">Tóm tắt merge request</h2>
           <ul className="m-0 grid gap-1 pl-5 text-[15px]">{changes.map(c => <li key={c.file}><Mono>{c.file}</Mono>{c.removed && ' (xóa)'}</li>)}</ul>
           <p className="m-0 text-[15px]">MCP: {draft.mcp.map(m => mcpInfo(m)?.name ?? m).join(', ') || 'không bật'} · Model: {draft.model.primary}{draft.model.fallback && ` / ${draft.model.fallback}`}</p>
-          <p className="m-0 text-[15px]">Gom tất cả thành <strong className="font-medium">một merge request</strong> vào nhánh <Mono>{TENANT.agentBranch}</Mono>. Build chạy sau khi MR được merge. <strong className="font-medium">Chưa áp lên trợ lý</strong>: Upgrade là bước riêng.</p>
+          <p className="m-0 text-[15px]">Gom tất cả thành <strong className="font-medium">một merge request</strong> vào nhánh <Mono>{tenantProfile(agent.tenant).agentBranch}</Mono>. Build chạy sau khi MR được merge. <strong className="font-medium">Chưa áp lên trợ lý</strong>: Upgrade là bước riêng.</p>
           <div className="flex flex-wrap gap-2">
             <Button variant="primary" onClick={send} disabled={sending}>{sending ? 'Đang gửi…' : 'Gửi merge request'}</Button>
             <Button variant="ghost" onClick={() => setReview(false)}>Quay lại sửa</Button>
@@ -571,12 +574,23 @@ export function AgentEditor() {
             <div className="grid gap-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <Segments label="File persona" className="flex-1" value={file} onChange={setFile}
-                  options={PERSONA_FILES.map(f => ({ value: f, label: <span className="flex items-center gap-1.5">{f}{draft.persona[f] !== base.persona[f] && <span aria-label="đã đổi" className="size-1.5 rounded-full bg-action" />}</span> }))} />
+                  options={PERSONA_FILES.map(f => ({ value: f, label: <span className="flex items-center gap-1.5">{f}{draft.persona[f] !== base.persona[f] && <span aria-label="đã đổi" className="size-1.5 rounded-full bg-action" />}{placeholderIssues(draft.persona[f]).length > 0 && <span className="text-neg"><Icon name="alert" className="size-3.5" /><span className="sr-only">có lỗi biến</span></span>}</span> }))} />
                 <Toggle checked={preview} onChange={setPreview} label="Xem trước" showLabel />
               </div>
+              <details className="group rounded-inner border border-line bg-ground/40 px-4 py-3">
+                <summary className="flex cursor-pointer list-none items-center gap-2 text-[15px] font-medium"><Icon name="chevron" className="size-4 transition-transform duration-150 group-open:rotate-90" />Biến giữ chỗ hợp lệ</summary>
+                <p className="m-0 mt-2 text-[14px] text-muted">Tự điền thông tin cán bộ khi khởi động trợ lý. Không dùng cú pháp Go template <Mono>{'{{ … }}'}</Mono>.</p>
+                <ul className="m-0 mt-2 grid list-none gap-1 p-0 sm:grid-cols-2">
+                  {Object.entries(STAFF_PLACEHOLDERS).map(([token, [label]]) => (
+                    <li key={token} className="flex items-center justify-between gap-2 text-[14px]"><Mono>{token}</Mono><span className="text-muted">{label}</span></li>
+                  ))}
+                </ul>
+              </details>
+              {placeholderIssues(draft.persona[file]).map(t => <p key={t} className="m-0 flex items-center gap-1.5 text-[14px] text-neg" role="status"><Icon name="alert" />{t}</p>)}
               {preview ? (
                 <div className="grid gap-2">
-                  <MarkdownPreview text={draft.persona[file].replaceAll('{{ho_ten}}', 'Nguyễn Văn A').replaceAll('{{don_vi}}', 'Sở Tài chính').replaceAll('{{phong_ban}}', 'Văn phòng')} />
+                  <p className="m-0 text-[14px] text-muted">Xem trước với cán bộ mẫu.</p>
+                  <MarkdownPreview text={Object.entries(STAFF_PLACEHOLDERS).reduce((t, [token, [, sample]]) => t.replaceAll(token, sample), draft.persona[file])} />
                 </div>
               ) : (
                 <TextArea aria-label={`Nội dung ${file}`} rows={14} value={draft.persona[file]} onChange={e => update(d => { d.persona[file] = e.target.value; return d })} />

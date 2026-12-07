@@ -41,15 +41,20 @@ Thanh trên: **Giám sát · Agent · Trợ lý · Cấu hình & Upgrade**, và 
 | M01 MCP | `#/mcp` | Chỉ xem: kết quả probe, tool thay đổi, phạm vi ảnh hưởng theo phiên bản đang chạy |
 | K01 Khóa riêng | `#/keys` | Ma trận có/thiếu/không kiểm được, không hiện giá trị; xuất CSV cho quản trị viên |
 | H01 HKD | `#/hkd`, `#/hkd?mode=slots` | Pod và sổ chỗ; Upgrade pod có xác nhận số hộ online; gỡ hộ chỉ cho quản trị viên |
-| Design System | `#/design-system` | Menu Thêm → Design System; màu và logo, typography/kích thước, component tương tác, trạng thái mẫu; hỗ trợ sáng/tối |
 
 Panel chi tiết dùng `&panel=<loại>:<id>`. Đổi trang và mở panel thêm mục lịch sử; bộ lọc thay mục hiện tại. Mục “Cài đặt” trong menu ảnh đại diện (góc trên phải) mở panel chế độ demo (trạng thái dữ liệu, vai trò) và trạng thái nguồn.
 
-Trang Design System đọc màu và các token kích thước/chuyển động từ CSS đang áp dụng, dùng lại wrapper Mantine và bảng của ứng dụng. Form, nút và trạng thái trên trang chỉ tác động dữ liệu mẫu tại chỗ. Logo SVG được đóng gói qua Vite để tải được trên GitHub Pages. Trang được tải riêng khi mở route; deploy cùng workflow `.github/workflows/deploy.yml`.
+## Website Design System riêng
 
-**Trang Design System:** https://quanminhnguyen199.github.io/DBAC/#/design-system
+**Địa chỉ:** https://quanminhnguyen199.github.io/DBAC/design-system/index.html
 
-Kiểm ngày 07/12/2026: build thành công; Chrome headless qua bốn tab ở 1440px/375px và hai theme sáng/tối (16 lượt), không cuộn ngang toàn trang hoặc lỗi JavaScript/console. Đã kiểm form chưa tương tác không báo lỗi, gửi thiếu tên đưa focus về ô lỗi, nhập hợp lệ/đặt lại, trạng thái trống/lỗi/thử lại, menu Thêm, tải lại route và tải SVG. Ảnh và báo cáo nằm trong `.qa/ds-*`, `.qa/design-system-review.json`; chưa kiểm Firefox/Safari, thiết bị hỗ trợ và người dùng thật.
+Design System là website tài liệu độc lập, có HTML entry và thanh điều hướng riêng, không nằm trong menu hay router của dashboard. Liên kết “Về ứng dụng” trở lại dashboard. Cách tổ chức tương tự website tham chiếu GeoAgent Icons (`MobileS1/geoagent-icons/index.html`).
+
+Bốn nhóm nội dung: Màu & thương hiệu, Typography & kích thước, Component, Trạng thái. Trang dùng chung CSS/token, theme Mantine và component với ứng dụng, đọc giá trị đang áp dụng trực tiếp từ CSS. Các tương tác mẫu chạy tại chỗ. Chế độ sáng/tối được lưu riêng bằng `aoc-design-system-theme`, không thay đổi lựa chọn của dashboard. SVG được đóng gói qua Vite để tải được ở đường dẫn con.
+
+Vite build hai entry: `index.html` cho dashboard và `design-system/index.html` cho tài liệu. Cả hai được deploy bằng workflow GitHub Pages hiện có; tài liệu không cần tải AppProvider, fixture hay khung vận hành của dashboard.
+
+Kiểm bản build ngày 07/12/2026: bốn tab × hai theme × hai chiều rộng 1440/375px (16 lượt), không cuộn ngang toàn trang hay lỗi JavaScript/console. Token và tương phản hiển thị đủ sau minify; đã kiểm form lỗi/focus/đặt lại, trạng thái trống/lỗi/thử lại, SVG, reload HTML trực tiếp, liên kết về dashboard, theme lưu riêng và menu dashboard đã gỡ Design System. Báo cáo: `.qa/standalone-design-system-review.json`; chưa thử Firefox/Safari hay công nghệ hỗ trợ thật.
 
 ## Cấu trúc `src/`
 
@@ -62,6 +67,7 @@ Kiểm ngày 07/12/2026: build thành công; Chrome headless qua bốn tab ở 1
 | `theme.js` | Theme Mantine: font, cỡ chữ, bo góc, màu trỏ về token CSS (`--color-*`) để vùng tối `.theme-dark` tự đổi màu |
 | `index.css` | Token màu (phương án A: Trắng · Xanh trời nhạt · Cobalt), thứ tự layer Tailwind/Mantine, thẻ bấm được, bento, bảng hai tầng |
 | `components/` | `ui.jsx` (wrapper dùng chung trên Mantine), `Shell.jsx` (thanh trên, Thêm, tìm kiếm, tiêu đề trang), `DataTable.jsx`, `Panel.jsx` (Mantine Drawer) |
+| `design-system/` | Entry React và nội dung website tài liệu độc lập |
 | `screens/` | `Overview`, `Agents`, `Activity`, `AgentWs`, `AssistantWs`, `Upgrade`, `Playground`, `Mcp`, `Keys`, `Hkd` |
 
 ## Quy ước

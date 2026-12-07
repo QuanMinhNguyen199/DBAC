@@ -48,6 +48,9 @@ const ICONS = {
   more: 'M5 12h.01 M12 12h.01 M19 12h.01',
   home: 'M4 11 12 4l8 7 M6 10v10h12V10',
   upgrade: 'M12 20V8 M6 13l6-6 6 6 M5 4h14',
+  reset: 'M4 4v6h6 M20 20v-6h-6 M5.6 15a7 7 0 0 0 12.1 2.4L20 14 M18.4 9A7 7 0 0 0 6.3 6.6L4 10',
+  logout: 'M15 4h4v16h-4 M10 8l-4 4 4 4 M6 12h10',
+  upload: 'M12 16V5 M7 10l5-5 5 5 M5 20h14',
   wrench: 'M14.7 6.3a4 4 0 0 0-5.4 5.4L4 17l3 3 5.3-5.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.4-.6-.6-2.4z',
 }
 
@@ -113,18 +116,18 @@ export function StatusText({ tone = 'quiet', icon, children }) {
   )
 }
 
-const BOT_LOOK = { active: ['quiet'], inactive: ['neg', 'alert'], off: ['quiet', 'power'], unknown: ['quiet', 'help'] }
+const BOT_LOOK = { active: ['quiet'], inactive: ['neg', 'alert'], off: ['quiet', 'power'], unknown: ['quiet', 'help'], noagent: ['quiet', 'info'] }
 export function BotStatus({ status }) {
   const [tone, icon] = BOT_LOOK[status]
   return <StatusText tone={tone} icon={icon}>{BOT_STATUS[status]}</StatusText>
 }
 
-const RESULT_LOOK = { pending: ['run', 'clock'], success: ['quiet', 'check'], failed: ['neg', 'alert'] }
+const RESULT_LOOK = { pending: ['run', 'clock'], success: ['quiet', 'check'], failed: ['neg', 'alert'], stopped: ['warn', 'stop'] }
 export function ResultStatus({ status }) {
   const [tone, icon] = RESULT_LOOK[status]
   return <StatusText tone={tone} icon={icon}>{RESULT[status]}</StatusText>
 }
-export const RESULT_ICON = { pending: 'clock', success: 'check', failed: 'alert' }
+export const RESULT_ICON = { pending: 'clock', success: 'check', failed: 'alert', stopped: 'stop' }
 
 const LEVEL_LOOK = { critical: ['neg', 'alert'], band: ['warn'], normal: ['quiet'], unknown: ['quiet', 'help'] }
 export function MemoryLevel({ memory }) {

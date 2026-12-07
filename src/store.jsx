@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
-import { TENANT } from './tenant.js'
-import { SNAPSHOT_AT, baseBots, initialEvents, offBot } from './data.js'
-import { AGENTS, BATCH_E7, HKD_SLOTS, hashOf, initialMemory } from './fixtures.js'
+import { ALL_TENANTS, LOGIN_ACCOUNTS, TENANT, TENANTS, setCurrentTenant } from './tenant.js'
+import { ORPHAN_AGENTS, SNAPSHOT_AT, STAFF_NO_AGENT, baseBots, initialEvents, offBot } from './data.js'
+import { AD_SAMPLE, AGENTS, BATCH_E7, HKD_SLOTS, hashOf, initialMemory, planeOf } from './fixtures.js'
 import { ROLES, isRunning, assistantName, accountSlug } from './lib.js'
 
 /* ---------- Trạng thái mẫu (chế độ demo) ---------- */
@@ -36,16 +36,19 @@ function buildDataset(scenario, fleet) {
 
 /* ---------- Route: #/<route>/<id>/<sub>?bộ lọc&panel=loại:id ---------- */
 
-export const MONITOR_ROUTES = ['overview', 'agents', 'memory', 'activity']
-export const ROUTES = [...MONITOR_ROUTES, 'agent', 'assistants', 'assistant', 'onboard', 'upgrade', 'playground', 'mcp', 'keys', 'hkd', 'design-system']
-const FILTER_KEYS = ['q', 'status', 'agent', 'version', 'action', 'time', 'sort', 'page', 'mode']
+export const MONITOR_ROUTES = ['overview', 'agents', 'activity']
+export const ROUTES = [...MONITOR_ROUTES, 'agent', 'assistants', 'assistant', 'onboard', 'upgrade', 'playground', 'mcp', 'keys', 'plane', 'hkd', 'provision']
+const FILTER_KEYS = ['q', 'status', 'agent', 'version', 'action', 'time', 'sort', 'page', 'mode', 'unit', 'hide']
+/** Thao tác có thông báo tiến trình ở góc trên bên phải (mọi trang). */
+const NOTIFY_ACTIONS = ['Onboard', 'Onboard từ AD', 'Repair', 'Reset', 'Upgrade']
 const EMPTY_FILTERS = Object.fromEntries(FILTER_KEYS.map(k => [k, '']))
 
 function parseHash(hash) {
   const [path, query = ''] = hash.replace(/^#\/?/, '').split('?')
   const [route, id = '', sub = ''] = path.split('/').map(decodeURIComponent)
   const params = new URLSearchParams(query)
-  const view = { tab: ROUTES.includes(route) ? route : 'overview', id, sub, ...EMPTY_FILTERS }
+  const tab = route === 'memory' ? 'agents' : route // tab Bộ nhớ dài hạn đã gộp vào Danh sách trợ lý
+  const view = { tab: ROUTES.includes(tab) ? tab : 'overview', id, sub, ...EMPTY_FILTERS }
   for (const k of FILTER_KEYS) view[k] = params.get(k) ?? ''
   const panel = params.get('panel')
   const [type, pid] = panel ? panel.split(':') : []
@@ -73,6 +76,25 @@ export function AppProvider({ children }) {
   const [drawer, setDrawer] = useState(initial.panel ? [initial.panel] : null) // ngăn xếp nội dung trong panel
   const [scenario, setScenarioState] = useState('normal')
   const [role, setRole] = useState('admin')
+  // Phiên đăng nhập mô phỏng (SSO Keycloak ở bản thật). Lưu trong phiên trình duyệt để F5 không đăng xuất.
+  const [signedIn, setSignedInState] = useState(() => { try { return sessionStorage.getItem('aoc-signed-out') !== '1' } catch { return true } })
+  // Tài khoản đăng nhập: tài khoản tổng ('all') hoặc tài khoản của một tenant. Giữ trong phiên để F5 không đổi tenant.
+  const [tenant, setTenantState] = useState(() => {
+    let id = ALL_TENANTS
+    try { id = sessionStorage.getItem('aoc-account') || ALL_TENANTS } catch { /* chặn lưu */ }
+    if (id !== ALL_TENANTS && !TENANTS[id]) id = ALL_TENANTS
+    setCurrentTenant(id)
+    return id
+  })
+  const setTenant = id => {
+    setCurrentTenant(id)
+    setTenantState(id)
+    try { sessionStorage.setItem('aoc-account', id) } catch { /* chặn lưu: chỉ đổi trong phiên */ }
+  }
+  const setSignedIn = on => {
+    setSignedInState(on)
+    try { on ? sessionStorage.removeItem('aoc-signed-out') : sessionStorage.setItem('aoc-signed-out', '1') } catch { /* chặn lưu: chỉ đổi trong phiên */ }
+  }
   // Giao diện: 'light' | 'dark' | 'system'. Lưu trong trình duyệt; index.html đọc lại trước khi vẽ.
   const [theme, setThemeState] = useState(() => { try { return localStorage.getItem('aoc-theme') || 'light' } catch { return 'light' } })
   const setTheme = next => {
@@ -98,12 +120,16 @@ export function AppProvider({ children }) {
     'tro-ly-van-ban-cong-viec': { status: 'ready', running: 'v7', target: null },
     'tro-ly-tax-a360': { status: 'off', running: 'v12', target: null },
     'tro-ly-hkd-luat': { status: 'off', running: 'v3', target: null },
+    'tro-ly-ke-khai-thue': { status: 'off', running: 'v5', target: null },
   })
   const [chats, setChats] = useState({})
   const [memory, setMemory] = useState({}) // khởi tạo lười theo trợ lý
   const memoryRef = useRef(memory)
   memoryRef.current = memory
   const [slots, setSlots] = useState(HKD_SLOTS)
+  const [plane, setPlane] = useState(() => Object.fromEntries(baseBots.filter(b => b.staff).map((b, i) => [b.key, planeOf(b, i)])))
+  const [adBatches, setAdBatches] = useState({})
+  const [notices, setNotices] = useState([]) // id thao tác đang có thông báo tiến trình
   const [selection, setSelection] = useState([]) // tập trợ lý chọn để Upgrade (T01 → T03), không đưa lên URL
   const [activitySeen, setActivitySeen] = useState(initialEvents.length)
   const [message, setMessage] = useState('')
@@ -118,7 +144,13 @@ export function AppProvider({ children }) {
   const eventCount = useRef(events.length)
   eventCount.current = events.length
 
-  const { bots, sources, loading } = useMemo(() => buildDataset(scenario, fleet), [scenario, fleet])
+  const { bots: allBots, sources, loading } = useMemo(() => buildDataset(scenario, fleet), [scenario, fleet])
+  // Tài khoản tenant chỉ thấy trợ lý, Agent và nhật ký của tenant mình; tài khoản tổng thấy tất cả.
+  const scoped = tenant !== ALL_TENANTS
+  const bots = useMemo(() => scoped ? allBots.filter(b => b.tenant === tenant) : allBots, [allBots, scoped, tenant])
+  const botKeys = useMemo(() => new Set(bots.map(b => b.key)), [bots])
+  const visibleEvents = useMemo(() => scoped ? events.filter(e => e.tenant === tenant || e.bots?.some(k => botKeys.has(k))) : events, [events, scoped, tenant, botKeys])
+  const visibleAgents = useMemo(() => scoped ? agents.filter(a => (a.tenant ?? tenant) === tenant) : agents, [agents, scoped, tenant])
 
   /* URL ← state */
   useEffect(() => {
@@ -151,11 +183,18 @@ export function AppProvider({ children }) {
 
   const nextTime = () => `09:${String(clock.current++).padStart(2, '0')}`
   const newId = prefix => `${prefix}${Date.now().toString(36)}${seq.current++}`
-  const addEvent = event => setEvents(list => [{ day: 'today', time: nextTime(), simulated: true, bots: [], ...event }, ...list])
+  const addEvent = event => {
+    setEvents(list => [{ day: 'today', time: nextTime(), simulated: true, bots: [], ...(TENANT.id in TENANTS && { tenant: TENANT.id }), ...event }, ...list])
+    if (NOTIFY_ACTIONS.includes(event.action)) setNotices(n => [event.id, ...n.filter(x => x !== event.id)])
+  }
+  const finishEvent = (id, patch) => setEvents(list => list.map(e => e.id === id ? { ...e, endedAt: nextTime(), step: undefined, ...patch } : e))
 
   const actions = useMemo(() => ({
     announce,
     setRole,
+    signIn: (accountId = ALL_TENANTS) => { setTenant(accountId); setSelection([]); setSignedIn(true); historyMode.current = 'replace'; setView({ tab: 'overview', id: '', sub: '', ...EMPTY_FILTERS }); window.scrollTo(0, 0) },
+    signOut: () => { setDrawer(null); setSignedIn(false) },
+    dismissNotice: id => setNotices(n => n.filter(x => x !== id)),
     setLeaveGuard: fn => { leaveGuard.current = fn },
     setScenario: s => { setScenarioState(s); setView(v => ({ ...v, page: '' })) },
 
@@ -167,7 +206,7 @@ export function AppProvider({ children }) {
     },
     setFilter: (key, value) => setView(v => ({ ...v, [key]: value, page: key === 'page' ? value : '' })),
     setSub: sub => { historyMode.current = 'push'; setView(v => ({ ...v, sub, ...EMPTY_FILTERS })) },
-    clearFilters: () => setView(v => ({ ...v, q: '', status: '', agent: '', action: '', time: '', page: '' })),
+    clearFilters: () => setView(v => ({ ...v, q: '', status: '', agent: '', action: '', time: '', page: '', unit: '', hide: '' })),
 
     /* Panel: mở mới thì thêm mục lịch sử để nút Back đóng được; điều hướng bên trong chỉ thay thế. */
     openPanel: (type, id) => {
@@ -197,6 +236,22 @@ export function AppProvider({ children }) {
       setDrawer(current => [...(current ?? []).filter(e => e.type !== 'confirm'), { type: 'event', id }])
       announce(`Đã nhận yêu cầu Repair cho ${assistantName(bot)}. Thao tác mô phỏng, không tác động hệ thống thật.`)
     },
+    /** Repair nhiều trợ lý từ màn Cấu hình & Upgrade: mỗi trợ lý một thao tác, giữ phiên bản hiện tại. */
+    repairMany: (list, actor) => {
+      list.forEach(bot => addEvent({ id: newId('e'), action: 'Repair', target: assistantName(bot), actor, status: 'pending', detail: 'Đã nhận yêu cầu, đang khôi phục trợ lý', bots: [bot.key] }))
+      announce(`Đã nhận yêu cầu Repair cho ${list.length} trợ lý. Theo dõi ở thông báo góc trên hoặc tab Hoạt động.`)
+    },
+    /** Reset: xóa Agent và tạo lại; bộ nhớ dài hạn giữ nguyên. Trợ lý tạm gián đoạn trong lúc khởi động lại. */
+    requestReset: (bot, actor) => {
+      const id = newId('e')
+      addEvent({ id, action: 'Reset', target: assistantName(bot), actor, status: 'pending', detail: 'Đã nhận yêu cầu, đang xóa và tạo lại Agent; bộ nhớ dài hạn giữ nguyên', bots: [bot.key] })
+      setDrawer(current => [...(current ?? []).filter(e => e.type !== 'reset'), { type: 'event', id }])
+      announce(`Đã nhận yêu cầu Reset cho ${assistantName(bot)}. Thao tác mô phỏng, không tác động hệ thống thật.`)
+    },
+    /** Demo: trả kết quả cho thao tác đơn (Repair, Reset, chạy lại). */
+    resolveEvent: (id, ok) => finishEvent(id, ok
+      ? { status: 'success', detail: 'Thao tác đã hoàn tất. Trợ lý đã sẵn sàng (mô phỏng).' }
+      : { status: 'failed', detail: 'Đã khởi tạo lại nhưng trợ lý chưa hoạt động sau 10 phút (mô phỏng).', error: 'Chưa đạt Ready sau 10 phút (mô phỏng)' }),
     rerunEvent: (event, actor) => {
       const id = newId('e')
       setEvents(list => [
@@ -223,7 +278,7 @@ export function AppProvider({ children }) {
         const from = source && list.find(a => a.code === source)
         const branch = from ? clone(from.branch) : { persona: { 'AGENTS.md': '# Quy tắc làm việc\n', 'IDENTITY.md': '# Danh tính\n', 'SOUL.md': '# Tính cách\n', 'USER.md': '# Người dùng\n' }, model: { primary: 'gpt-4.1-mini', fallback: '' }, mcp: [], extra: {}, skills: [{ name: 'tim-kiem-van-ban', source: 'base' }] }
         branch.commit = hashOf(code + Date.now()).slice(0, 8)
-        return [...list, { code, name, desc, updatedAt: `04/12 ${nextTime()}`, base: from?.base ?? 'openclaw-base:2.4', branch, versions: [], createdBy: actor, clonedFrom: from ? `${from.code} @ ${from.branch.commit}` : null }]
+        return [...list, { code, name, desc, tenant: TENANT.id in TENANTS ? TENANT.id : from?.tenant ?? 'so', updatedAt: `04/12 ${nextTime()}`, base: from?.base ?? 'openclaw-base:2.4', branch, versions: [], createdBy: actor, clonedFrom: from ? `${from.code} @ ${from.branch.commit}` : null }]
       })
       announce(`Đã tạo Agent ${name} (thư mục agents/${code}/ trên nhánh ${TENANT.agentBranch}). Chưa có phiên bản nào được build.`)
     },
@@ -270,13 +325,13 @@ export function AppProvider({ children }) {
       setEvents(list => list.map(e => {
         if (e.id !== eventId || !e.onboard) return e
         const { key, person, agent, version } = e.onboard
-        setFleet(f => [...f, { key, name: person.name, account: person.account, memory: null, status: 'unknown', capacityGib: 5, agent, version, initials: person.name.split(' ').slice(-2).map(w => w[0]).join(''), measuredAt: '—' }])
+        setFleet(f => [...f, { key, name: person.name, account: person.account, memory: null, status: 'unknown', capacityGib: 5, agent, version, initials: person.name.split(' ').slice(-2).map(w => w[0]).join(''), measuredAt: '—', staff: person.staff ?? null }])
         return { ...e, status: 'success', step: undefined, endedAt: nextTime(), detail: 'Thao tác đã hoàn tất. Đang chờ số liệu đo mới của trợ lý.', bots: [key] }
       }))
     },
-    upgradeBatch: ({ target, keys }, actor) => {
+    upgradeBatch: ({ target, keys, threads = 5 }, actor) => {
       const id = newId('e')
-      setBatches(b => ({ ...b, [id]: { target, items: keys.map(bot => ({ bot, status: 'pending' })) } }))
+      setBatches(b => ({ ...b, [id]: { target, threads, items: keys.map(bot => ({ bot, status: 'pending' })) } }))
       addEvent({ id, action: 'Upgrade', target: `${keys.length} trợ lý → ${target.agent} ${target.version}`, actor, status: 'pending', detail: `Đang chạy 0/${keys.length}`, bots: keys })
       announce(`Đã nhận yêu cầu Upgrade cho ${keys.length} trợ lý.`)
       return id
@@ -288,10 +343,47 @@ export function AppProvider({ children }) {
         if (!batch) return b
         const items = batch.items.map((it, i) => ({ ...it, status: batch.items.length > 1 && i === batch.items.length - 1 ? 'failed' : 'success', error: batch.items.length > 1 && i === batch.items.length - 1 ? 'Chưa đạt Ready sau 10 phút (mô phỏng)' : undefined }))
         const ok = items.filter(i => i.status === 'success')
-        setFleet(f => f.map(bot => ok.some(i => i.bot === bot.key) ? { ...bot, agent: batch.target.agent, version: batch.target.version } : bot))
+        setFleet(f => f.map(bot => ok.some(i => i.bot === bot.key) ? { ...bot, agent: batch.target.agent, version: batch.target.version, legacy: undefined } : bot))
         setEvents(list => list.map(e => e.id === eventId ? { ...e, status: ok.length === items.length ? 'success' : 'failed', endedAt: nextTime(), detail: ok.length === items.length ? `Đã hoàn tất cho ${items.length}/${items.length} trợ lý` : `Đã hoàn tất cho ${ok.length}/${items.length} trợ lý; ${items.length - ok.length} trợ lý gặp lỗi` } : e))
         return { ...b, [eventId]: { ...batch, items } }
       })
+    },
+
+    /* ---------- Onboard hàng loạt từ Excel LDAP/AD ---------- */
+    /** Prototype không đọc nội dung file: dùng AD_SAMPLE. Dòng thiếu AD Account là “Không hợp lệ”. */
+    startAdBatch: ({ fileName, threads, agent, version }, actor) => {
+      const id = newId('e'), code = `b-20261201-${nextTime().replace(':', '')}`
+      const items = AD_SAMPLE.map((p, i) => ({ ...p, key: `${id}-${i}`, status: p.ad ? 'waiting' : 'invalid', error: p.ad ? undefined : 'Thiếu AD Account' }))
+      setAdBatches(b => ({ ...b, [id]: { code, fileName, threads, agent, version, items } }))
+      addEvent({ id, action: 'Onboard từ AD', target: `Lô ${code} · ${items.length} cán bộ`, actor, status: 'pending', detail: `Đang chạy với ${threads} luồng`, bots: [] })
+      announce(`Đã nhận file ${fileName}. Lô ${code} bắt đầu với ${threads} luồng (mô phỏng).`)
+      return id
+    },
+    /** Demo: chạy một lượt: “đang chạy” xong (một cán bộ lỗi), lấy tiếp tối đa số luồng từ hàng chờ. */
+    advanceAdBatch: id => setAdBatches(all => {
+      const batch = all[id]
+      if (!batch) return all
+      let slots = batch.threads
+      const items = batch.items.map(it => it.status === 'running' ? (it.ad === 'hmduc.ai' ? { ...it, status: 'failed', error: 'Tài khoản chat đã tồn tại với tên khác' } : { ...it, status: 'success' }) : it)
+        .map(it => it.status === 'waiting' && slots > 0 ? (slots--, { ...it, status: 'running' }) : it)
+      const left = items.filter(i => i.status === 'waiting' || i.status === 'running').length
+      const n = s => items.filter(i => i.status === s).length
+      if (!left) finishEvent(id, { status: n('failed') ? 'failed' : 'success', detail: `Xong ${n('success')}/${items.length}; ${n('failed')} lỗi, ${n('invalid')} không hợp lệ` })
+      else setEvents(list => list.map(e => e.id === id ? { ...e, detail: `Xong ${n('success')}/${items.length}, ${n('running')} đang chạy, ${n('failed')} lỗi` } : e))
+      return { ...all, [id]: { ...batch, items } }
+    }),
+
+    /* ---------- Kết nối Plane: Sync key (không khởi động lại) → Áp dụng (khởi động lại) ---------- */
+    planeDryRun: key => announce(`Chạy thử lấy Plane key cho 1 trợ lý: thành công, không ghi dữ liệu (mô phỏng).`),
+    syncPlane: (keys, actor) => {
+      setPlane(p => ({ ...p, ...Object.fromEntries(keys.map(k => [k, { ...p[k], state: p[k].state === 'applied' ? 'applied' : 'synced', email: p[k].email ?? 'cán bộ@plane.local', workspace: p[k].workspace ?? 'so-ai', syncedAt: `01/12 ${nextTime()}` }])) }))
+      addEvent({ id: newId('e'), action: 'Đồng bộ Plane', target: `${keys.length} trợ lý`, actor, status: 'success', detail: `Lấy Plane key cho ${keys.length} trợ lý; chưa khởi động lại trợ lý nào`, kind: 'system', endedAt: nextTime() })
+      announce(`Đã lấy Plane key cho ${keys.length} trợ lý. Chưa trợ lý nào khởi động lại (mô phỏng).`)
+    },
+    applyPlane: (keys, actor) => {
+      setPlane(p => ({ ...p, ...Object.fromEntries(keys.map(k => [k, { ...p[k], state: 'applied' }])) }))
+      addEvent({ id: newId('e'), action: 'Áp dụng Plane', target: `${keys.length} trợ lý`, actor, status: 'pending', detail: `Đang khởi động lại ${keys.length} trợ lý để nạp MCP Plane`, bots: keys })
+      announce(`Đã nhận yêu cầu áp dụng Plane cho ${keys.length} trợ lý. Các trợ lý này sẽ khởi động lại (mô phỏng).`)
     },
 
     /* ---------- Playground (P01) ---------- */
@@ -365,17 +457,23 @@ export function AppProvider({ children }) {
     return {
       total: bots.length, active: by('active'), inactive: by('inactive'), off: by('off'), unknown: by('unknown'),
       measured: measured.length, high: measured.filter(b => b.memory >= 80).length,
-      failed: events.filter(e => e.status === 'failed').length, pending: events.filter(isRunning).length,
+      failed: visibleEvents.filter(e => e.status === 'failed').length, pending: visibleEvents.filter(isRunning).length,
     }
-  }, [bots, events])
+  }, [bots, visibleEvents])
 
   // Quyền theo §11: Agent/build chỉ admin; Onboard/Upgrade cho ops (prototype cho admin cùng quyền vận hành);
   // các quyền “chờ chốt” được giả định cho ops/admin và ghi rõ trong UI.
   const can = { act: role !== 'viewer', admin: role === 'admin', exportKeys: role === 'admin' }
   const value = {
-    view, ...view, drawer, scenario, role, theme, setTheme, account: ROLES[role].account, can,
-    bots, fleet, sources, loading, events, counts, activitySeen, message, refreshing,
-    agents, batches, sandboxes, chats, memory, slots, selection, setSelection,
+    view, ...view, drawer, scenario, role, theme, setTheme, can, signedIn,
+    // Tài khoản đang đăng nhập: tài khoản tổng hoặc tài khoản quản trị của tenant; vai trò demo giữ nguyên.
+    tenant, scoped, loginAccount: LOGIN_ACCOUNTS.find(a => a.id === tenant),
+    account: !scoped ? ROLES[role].account : role === 'admin' ? `quantri.${tenant}` : `${ROLES[role].account}.${tenant}`,
+    staffNoAgent: scenario === 'empty' ? [] : STAFF_NO_AGENT.filter(s => !scoped || s.tenant === tenant),
+    orphanAgents: scenario === 'empty' ? [] : ORPHAN_AGENTS.filter(a => !scoped || a.tenant === tenant),
+    plane, adBatches, notices,
+    bots, allBots, fleet, sources, loading, events: visibleEvents, counts, activitySeen, message, refreshing,
+    agents: visibleAgents, allAgents: agents, batches, sandboxes, chats, memory, slots, selection, setSelection,
     snapshot: SNAPSHOT_AT,
     ...actions,
   }

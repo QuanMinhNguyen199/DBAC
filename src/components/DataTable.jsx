@@ -62,9 +62,12 @@ export function IdentityCell({ title, sub, onOpen, mono, pressed, label }) {
 }
 
 /** Dòng hai tầng cho mobile: dòng 1 tên + trạng thái, dòng 2 thông tin phụ. Cả dòng là một nút mở chi tiết. */
-export function MobileRow({ title, aside, meta, onOpen }) {
+/** selected (tùy chọn): dòng chọn được — hiện ô đánh dấu và aria-pressed thay cho mũi tên mở. */
+export function MobileRow({ title, aside, meta, onOpen, selected }) {
+  const selectable = selected !== undefined
   return (
-    <button type="button" onClick={onOpen} className="flex w-full items-center gap-3 px-4 py-3 text-left active:bg-hover">
+    <button type="button" onClick={onOpen} aria-pressed={selectable ? selected : undefined} className={`flex w-full items-center gap-3 px-4 py-3 text-left active:bg-hover${selected ? ' bg-active' : ''}`}>
+      {selectable && <span aria-hidden="true" className={`grid size-5 shrink-0 place-items-center rounded border ${selected ? 'border-accent bg-accent text-on-accent' : 'border-control'}`}>{selected && <Icon name="check" className="size-3.5" />}</span>}
       <span className="min-w-0 flex-1">
         <span className="flex min-w-0 flex-col items-start gap-1">
           <span className="truncate text-[15px] font-semibold">{title}</span>
@@ -72,7 +75,7 @@ export function MobileRow({ title, aside, meta, onOpen }) {
         </span>
         <span className="mt-0.5 block text-[14px] text-muted">{meta}</span>
       </span>
-      <Icon name="chevron" className="size-4 text-muted" />
+      {!selectable && <Icon name="chevron" className="size-4 text-muted" />}
     </button>
   )
 }

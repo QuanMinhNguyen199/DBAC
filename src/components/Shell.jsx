@@ -1,11 +1,13 @@
-import { useEffect, useId, useState, useTransition } from 'react'
+import { useEffect, useId, useRef, useState, useTransition } from 'react'
 import { Avatar, Combobox, FloatingIndicator, Indicator, Menu, Popover, TextInput, Tooltip, UnstyledButton, useCombobox } from '@mantine/core'
-import { ROLES, cx, includesText, assistantName } from '../lib.js'
-import { TENANT } from '../tenant.js'
+import { RESULT, ROLES, cx, eventTarget, includesText, assistantName, staffSub, staffTitle } from '../lib.js'
+import { ONBOARD_STEPS } from '../data.js'
+import { LOGIN_ACCOUNTS, TENANT } from '../tenant.js'
+import { TenantLogo } from './TenantLogo.jsx'
 import { LogoMark, LogoWord } from './Logo.jsx'
 import { MONITOR_ROUTES, SCENARIOS, useApp } from '../store.jsx'
 import { ListToolbar } from '../screens/Agents.jsx'
-import { BotStatus, Icon, IconButton, SLIDE_MS, Select, Tabs, useKeepInView } from './ui.jsx'
+import { BotStatus, Button, Icon, IconButton, RESULT_ICON, SLIDE_MS, Select, Tabs, useKeepInView } from './ui.jsx'
 
 /* Workspace chính trên thanh trên; các workspace phụ nằm trong “Thêm” (quyết định người dùng 04/12/2026). */
 const NAV = [
@@ -18,8 +20,8 @@ const MORE = [
   { id: 'playground', label: 'Playground', icon: 'chat', desc: 'Thử phiên bản trên sandbox' },
   { id: 'mcp', label: 'MCP', icon: 'plug', desc: 'Sức khỏe và phạm vi ảnh hưởng' },
   { id: 'keys', label: 'Khóa riêng', icon: 'key', desc: 'Có/thiếu khóa theo cán bộ' },
+  { id: 'plane', label: 'Kết nối Plane', icon: 'git', desc: 'Lấy key và áp dụng MCP Plane' },
   { id: 'hkd', label: 'HKD', icon: 'box', desc: 'Pod và sổ chỗ hộ kinh doanh' },
-  { id: 'design-system', label: 'Design System', icon: 'grid', desc: 'Token và component của AOC' },
 ]
 
 /** Trạng thái thành phần suy từ nguồn dữ liệu hiện có; không viết cứng “Hệ thống ổn định”. */
@@ -60,7 +62,7 @@ function GlobalSearch({ inputRef }) {
   const { bots, openPanel } = useApp()
   const [query, setQuery] = useState('')
   const combobox = useCombobox({ onDropdownClose: () => combobox.resetSelectedOption() })
-  const matches = query.trim() ? bots.filter(b => includesText(`${assistantName(b)} ${b.account}`, query)).slice(0, 6) : []
+  const matches = query.trim() ? bots.filter(b => includesText(`${assistantName(b)} ${b.account} ${b.staff?.staffId ?? ''} ${b.staff?.fullName ?? ''}`, query)).slice(0, 6) : []
   useEffect(() => { combobox.selectFirstOption() }, [query]) // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
@@ -68,7 +70,7 @@ function GlobalSearch({ inputRef }) {
       <Combobox store={combobox} onOptionSubmit={key => { openPanel('bot', key); combobox.closeDropdown() }} transitionProps={{ transition: 'pop-top-left', duration: 160 }}
         radius="lg" shadow="lg">
         <Combobox.Target>
-          <TextInput ref={inputRef} aria-label="Tìm trợ lý" placeholder="Tìm trợ lý" autoComplete="off" value={query}
+          <TextInput ref={inputRef} aria-label="Tìm trợ lý theo họ tên, mã cán bộ hoặc tài khoản" placeholder="Tìm cán bộ, mã cán bộ" autoComplete="off" value={query}
             leftSection={<Icon name="search" />} rightSectionWidth={64}
             rightSection={<kbd className="hidden rounded-md border border-line px-1.5 font-sans text-[12px] whitespace-nowrap text-muted md:inline">Ctrl K</kbd>}
             onChange={e => { setQuery(e.currentTarget.value); combobox.openDropdown() }}
@@ -81,8 +83,8 @@ function GlobalSearch({ inputRef }) {
             {matches.map(b => (
               <Combobox.Option key={b.key} value={b.key} className="search-option flex items-center justify-between gap-3 rounded-inner px-3 py-2">
                 <span className="min-w-0">
-                  <span className="block truncate font-mono text-[14px] font-medium">{assistantName(b)}</span>
-                  <span className="block truncate text-[14px] text-muted">{b.account}</span>
+                  <span className="block truncate text-[15px] font-medium">{staffTitle(b)}</span>
+                  <span className="block truncate text-[14px] text-muted">{staffSub(b)}</span>
                 </span>
                 <BotStatus status={b.status} />
               </Combobox.Option>
@@ -103,7 +105,9 @@ const NAV_LINK = 'flex h-9 items-center gap-2 rounded-control px-4 text-[14px] w
 
 /** “Thêm”: disclosure (Mantine Popover, nút + danh sách liên kết), không phải menu ứng dụng; Esc hoặc bấm ra ngoài để đóng. */
 function MoreMenu({ buttonRef }) {
-  const { tab, changeTab } = useApp()
+  const { tab, changeTab, scoped, tenant } = useApp()
+  // HKD chỉ có ở tenant Hộ kinh doanh và tài khoản tổng.
+  const items = MORE.filter(m => m.id !== 'hkd' || !scoped || tenant === 'hkd')
   const [open, setOpen] = useState(false)
   const listId = useId()
   const current = MORE.find(m => m.id === tab)
@@ -119,7 +123,7 @@ function MoreMenu({ buttonRef }) {
       </Popover.Target>
       <Popover.Dropdown className="w-64 p-1.5">
         <ul id={listId} className="m-0 list-none p-0">
-          {MORE.map(m => (
+          {items.map(m => (
             <li key={m.id}>
               <a href={`#/${m.id}`} aria-current={tab === m.id ? 'page' : undefined} onClick={e => { e.preventDefault(); setOpen(false); changeTab(m.id) }}
                 className={cx('flex items-center gap-3 rounded-inner px-3 py-2.5 text-[15px] font-medium transition-colors duration-150', tab === m.id ? 'bg-active text-accent' : 'hover:bg-hover')}>
@@ -177,13 +181,20 @@ function NavBar() {
 }
 
 export function Topbar({ searchRef }) {
-  const { tab, changeTab, openPanel, counts, sources, role } = useApp()
+  const { tab, changeTab, openPanel, counts, sources, role, signOut, tenant, scoped, account, loginAccount } = useApp()
   const failing = systemComponents(sources).some(c => !c.ok)
   const r = ROLES[role]
   return (
     <header className="flex flex-wrap items-center gap-3 px-4 pt-4 md:px-6 lg:flex-nowrap lg:px-8 lg:pt-6">
-      <a href="#/overview" aria-label="AOC · Tổng quan" onClick={e => { e.preventDefault(); changeTab('overview') }} className="mr-2 inline-flex h-[42px] flex-none items-center gap-2.5 rounded-control pr-2 lg:mr-6 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus">
-        <LogoMark className="h-[38px] w-auto" /><LogoWord className="h-[21px] w-auto" />
+      <a href="#/overview" aria-label={`${scoped ? TENANT.name : 'AOC'} · Tổng quan`} title={scoped ? `Tenant ${TENANT.id}` : undefined} onClick={e => { e.preventDefault(); changeTab('overview') }} className="mr-2 inline-flex h-[42px] flex-none items-center gap-2.5 rounded-control pr-2 lg:mr-6 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus">
+        {scoped ? (
+          <>
+            <TenantLogo id={tenant} size={38} />
+            <span className="text-[17px] leading-5 font-semibold whitespace-nowrap text-ink">{TENANT.name}</span>
+          </>
+        ) : (
+          <><LogoMark className="h-[38px] w-auto" /><LogoWord className="h-[21px] w-auto" /></>
+        )}
       </a>
       <GlobalSearch inputRef={searchRef} />
 
@@ -201,21 +212,25 @@ export function Topbar({ searchRef }) {
         {/* Menu tài khoản: thông tin tài khoản và Cài đặt. Nguồn dữ liệu chưa phản hồi thì có chấm cảnh báo trên ảnh đại diện. */}
         <Menu position="bottom-end" offset={8} radius="lg" shadow="lg" width={260} transitionProps={{ transition: 'pop-top-right', duration: 160 }}>
           <Menu.Target>
-            <UnstyledButton aria-label={`Tài khoản ${r.account}, vai trò ${r.label}${failing ? '. Có nguồn dữ liệu chưa phản hồi' : ''}`} className="press relative rounded-full">
-              <Avatar radius="xl" size={42} className="theme-dark" classNames={{ placeholder: '!bg-ground !text-ink text-[14px] font-medium' }}>{r.account.slice(0, 2).toUpperCase()}</Avatar>
+            <UnstyledButton aria-label={`Tài khoản ${account}, vai trò ${r.label}${failing ? '. Có nguồn dữ liệu chưa phản hồi' : ''}`} className="press relative rounded-full">
+              <Avatar radius="xl" size={42} className="theme-dark" classNames={{ placeholder: '!bg-ground !text-ink text-[14px] font-medium' }}>{account.slice(0, 2).toUpperCase()}</Avatar>
               {failing && <span aria-hidden="true" className="absolute -top-0.5 -right-0.5 size-3 rounded-full border-2 border-surface bg-warn" />}
             </UnstyledButton>
           </Menu.Target>
           <Menu.Dropdown className="p-1.5">
-            <div className="px-3 pt-2 pb-2.5">
-              <p className="m-0 text-[15px] font-medium">{r.account}</p>
-              <p className="m-0 text-[14px] text-muted">{r.label} · tenant {TENANT.id}</p>
+            <div className="flex items-center gap-3 px-3 pt-2 pb-2.5">
+              <TenantLogo id={tenant} size={32} />
+              <div className="min-w-0">
+                <p className="m-0 truncate text-[15px] font-medium">{account}</p>
+                <p className="m-0 text-[14px] text-muted">{r.label} · {loginAccount?.label ?? 'Tài khoản tổng'}</p>
+              </div>
             </div>
             <Menu.Divider />
             <Menu.Item leftSection={<Icon name="settings" />} onClick={() => openPanel('settings', 'all')} className="rounded-inner text-[15px]"
               rightSection={failing ? <span className="flex items-center gap-1 text-[13px] text-warn"><Icon name="alert" className="size-3.5" />Có lỗi nguồn</span> : null}>
               Cài đặt
             </Menu.Item>
+            <Menu.Item leftSection={<Icon name="logout" />} onClick={signOut} className="rounded-inner text-[15px]">Đăng xuất</Menu.Item>
           </Menu.Dropdown>
         </Menu>
       </div>
@@ -263,11 +278,10 @@ export function Freshness() {
   )
 }
 
-/** Khung Giám sát: tiêu đề + 4 tab trong trang (D01–D04). Bộ lọc chung của Agent/Bộ nhớ đứng yên, chỉ bảng trượt. */
+/** Khung Giám sát: tiêu đề + 3 tab trong trang (Bộ nhớ dài hạn đã gộp vào Danh sách trợ lý, 07/12/2026). Bộ lọc chung của Agent/Bộ nhớ đứng yên, chỉ bảng trượt. */
 export function MonitorLayout({ children }) {
   const { tab, changeTab } = useApp()
-  const toolbar = tab === 'agents' ? <ListToolbar sortOptions={['attention', 'name', 'usage']} defaultSort="attention" />
-    : tab === 'memory' ? <ListToolbar sortOptions={['usage', 'name']} defaultSort="usage" /> : null
+  const toolbar = tab === 'agents' ? <ListToolbar sortOptions={['attention', 'name', 'usage']} defaultSort="attention" /> : null
   return (
     <>
       <h1 className="sr-only">Giám sát trợ lý</h1>
@@ -275,7 +289,6 @@ export function MonitorLayout({ children }) {
         aside={<div className="flex items-center gap-1 text-[14px] text-muted"><Freshness /></div>} tabs={[
         { id: 'overview', label: 'Tổng quan' },
         { id: 'agents', label: 'Danh sách trợ lý' },
-        { id: 'memory', label: 'Bộ nhớ dài hạn' },
         { id: 'activity', label: 'Hoạt động' },
       ]}>{children}</Tabs>
     </>
@@ -288,5 +301,115 @@ export function Toast() {
     <div role="status" aria-live="polite" className="pointer-events-none fixed inset-x-0 bottom-6 z-50 flex justify-center px-4">
       {message && <p key={message} className="motion-toast theme-dark m-0 max-w-[560px] rounded-[20px] bg-ground px-5 py-3 text-[15px] text-ink shadow-[0_16px_40px_-12px_rgb(6_13_32/0.35)]">{message}</p>}
     </div>
+  )
+}
+
+/* ---------- Thông báo tiến trình (mọi trang): Onboard / Repair / Reset / Upgrade ---------- */
+
+/**
+ * Một vùng thông báo cố định ở góc trên bên phải (popover="manual": nằm ở lớp trên cùng, không tự đóng khi bấm ra ngoài).
+ * Đang chạy và thất bại giữ tới khi người dùng đóng; thành công tự đóng sau 8 giây trừ khi focus đang ở trong thông báo.
+ * Nội dung luôn xem lại được trong tab Hoạt động.
+ */
+export function Notifications() {
+  const { notices, events, bots, dismissNotice, openPanel } = useApp()
+  const ref = useRef(null)
+  const [live, setLive] = useState('')
+  const last = useRef({})
+  const list = notices.map(id => events.find(e => e.id === id)).filter(Boolean)
+
+  useEffect(() => {
+    const el = ref.current
+    if (!el?.showPopover) return // chưa có Popover API: vùng vẫn hiện nhờ position: fixed
+    const open = el.matches(':popover-open')
+    if (list.length && !open) el.showPopover()
+    if (!list.length && open) el.hidePopover()
+  }, [list.length])
+
+  // Báo cho trình đọc màn hình khi kết quả đổi; tự đóng thông báo thành công.
+  const signature = list.map(e => `${e.id}:${e.status}`).join()
+  useEffect(() => {
+    const timers = []
+    for (const e of list) {
+      if (last.current[e.id] && last.current[e.id] !== e.status) setLive(`${e.action} ${e.target}: ${RESULT[e.status]}. ${e.detail}`)
+      last.current[e.id] = e.status
+      if (e.status === 'success') timers.push(setTimeout(() => { if (!ref.current?.contains(document.activeElement)) dismissNotice(e.id) }, 8000))
+    }
+    return () => timers.forEach(clearTimeout)
+  }, [signature]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  const close = id => {
+    const items = [...(ref.current?.querySelectorAll('[data-notice]') ?? [])]
+    const i = items.findIndex(n => n.dataset.notice === id)
+    const hadFocus = items[i]?.contains(document.activeElement)
+    dismissNotice(id)
+    if (hadFocus) requestAnimationFrame(() => {
+      const next = (items[i + 1] ?? items[i - 1])?.querySelector('button')
+      if (next?.isConnected) next.focus(); else document.getElementById('main')?.focus()
+    })
+  }
+
+  return (
+    <>
+      <div ref={ref} popover="manual" role="region" aria-label="Thông báo tiến trình" className="notices">
+        <ol className="m-0 grid list-none gap-2 p-0">
+          {list.map(e => {
+            const step = e.step !== undefined && e.status !== 'success' ? ONBOARD_STEPS[e.step] : null
+            return (
+              <li key={e.id} data-notice={e.id} className={cx('motion-pop grid grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-3 rounded-panel border bg-surface p-4 shadow-[0_16px_40px_-16px_rgb(6_13_32/0.35)]',
+                e.status === 'failed' ? 'border-neg-line' : e.status === 'stopped' ? 'border-warn-line' : 'border-line')}>
+                <span aria-hidden="true" className={cx('grid size-8 place-items-center rounded-full', e.status === 'failed' ? 'bg-neg-bg text-neg' : e.status === 'pending' ? 'bg-run-bg text-run' : e.status === 'stopped' ? 'bg-warn-bg text-warn' : 'bg-pos-bg text-pos')}>
+                  <Icon name={RESULT_ICON[e.status]} />
+                </span>
+                <div className="min-w-0">
+                  <p className="m-0 text-[15px] font-medium [overflow-wrap:anywhere]">{e.action} · {eventTarget(e, bots)}</p>
+                  <p className="m-0 text-[14px] text-muted">
+                    <span className={cx(e.status === 'failed' && 'font-medium text-neg', e.status === 'stopped' && 'font-medium text-warn')}>{RESULT[e.status]}</span>
+                    {' · '}{step ? `Bước ${e.step + 1}/${ONBOARD_STEPS.length}: ${step[0]}` : e.status === 'failed' && e.error ? e.error : e.detail}
+                  </p>
+                  <Button size="sm" variant="ghost" className="-ml-3 mt-1" onClick={() => openPanel('event', e.id)}>Xem chi tiết</Button>
+                </div>
+                <IconButton size="sm" tone="ghost" icon="close" label="Đóng thông báo" onClick={() => close(e.id)} />
+              </li>
+            )
+          })}
+        </ol>
+      </div>
+      <p className="sr-only" aria-live="polite">{live}</p>
+    </>
+  )
+}
+
+/* ---------- Đăng nhập (SSO Keycloak) ---------- */
+
+export function Login() {
+  const { signIn, tenant } = useApp()
+  const [pick, setPick] = useState(tenant)
+  const chosen = LOGIN_ACCOUNTS.find(a => a.id === pick) ?? LOGIN_ACCOUNTS[0]
+  return (
+    <main id="main" tabIndex={-1} className="grid min-h-dvh place-items-center px-4 py-10 outline-none">
+      <form onSubmit={e => { e.preventDefault(); signIn(pick) }} className="grid w-full max-w-[480px] gap-6 rounded-panel border border-line bg-surface p-8 shadow-[0_16px_40px_-24px_rgb(6_13_32/0.35)]">
+        <div className="flex items-center gap-2.5"><LogoMark className="h-[38px] w-auto" /><LogoWord className="h-[21px] w-auto" /></div>
+        <div>
+          <h1 className="m-0 text-[28px] leading-9 font-normal tracking-[-0.02em]">Đăng nhập</h1>
+          <p className="m-0 mt-1 text-[15px] text-muted">Chọn tài khoản rồi đăng nhập qua SSO (Keycloak).</p>
+        </div>
+        <fieldset className="m-0 grid gap-2 border-0 p-0">
+          <legend className="mb-2 p-0 text-[14px] text-muted">Tài khoản</legend>
+          {LOGIN_ACCOUNTS.map(a => (
+            <label key={a.id} className="account-option flex cursor-pointer items-center gap-3 rounded-inner border border-line px-3 py-2.5 transition-colors duration-150 hover:bg-hover">
+              <input type="radio" name="account" value={a.id} checked={pick === a.id} onChange={() => setPick(a.id)} className="size-4 flex-none" />
+              <TenantLogo id={a.id} size={36} />
+              <span className="min-w-0 flex-1">
+                <span className="block text-[15px] font-medium">{a.label}</span>
+                <span className="block text-[14px] text-muted"><span className="font-mono text-[13px]">{a.user}</span> · {a.note}</span>
+              </span>
+            </label>
+          ))}
+        </fieldset>
+        <Button type="submit" variant="primary">Đăng nhập {chosen.id === 'all' ? 'tài khoản tổng' : `vào ${chosen.label}`}</Button>
+        <p className="m-0 border-t border-rule pt-4 text-[13px] text-muted">Prototype: tài khoản và logo tenant là minh họa; nút trên không gọi Keycloak.</p>
+      </form>
+    </main>
   )
 }

@@ -1,27 +1,35 @@
 import { useRef, useState } from 'react'
 import { useApp, agentOf, readyVersions, runningEventFor, versionIn } from '../store.jsx'
 import { mcpInfo } from '../fixtures.js'
-import { cx, eventTime, includesText, assistantName } from '../lib.js'
+import { agentText, cx, eventTime, flashAttention, includesText, assistantName, scrollIntoViewAsync, staffSub, staffTitle } from '../lib.js'
+import { LEGACY_FILTER, UnitCell } from './Agents.jsx'
 import { Checkbox } from '@mantine/core'
 import { PageTitle, SrTitle } from '../components/Shell.jsx'
 import { DataTable, IdentityCell, MobileRow } from '../components/DataTable.jsx'
 import { BotStatus, Button, Card, CardHeader, Chip, DemoBox, EmptyNote, Icon, IconButton, InlineError, KeyValues, Mono, ResultStatus, SearchInput, Select, StatusText } from '../components/ui.jsx'
 import { PermissionNote } from './AgentWs.jsx'
+import { TENANTS, TENANT_IDS } from '../tenant.js'
 
 /* ======================================================================
  * T03. Cấu hình & Upgrade: chọn phiên bản đích → chọn trợ lý → xem lại → theo dõi lô.
  * API chỉ nhận image hợp lệ; không canary, không rollback tự động (AGENT phần 2).
  * ====================================================================== */
 
-const Step = ({ n, title, children, meta, headingRef }) => (
-  <Card className="grid scroll-mt-6 gap-4 p-6">
+const Step = ({ n, title, children, meta, headingRef, className }) => (
+  <Card className={cx('grid scroll-mt-6 gap-4 p-6', className)}>
     <div><h2 ref={headingRef} tabIndex={headingRef ? -1 : undefined} className="m-0 text-[18px] font-medium outline-none">{n}. {title}</h2>{meta && <p className="m-0 text-[14px] text-muted">{meta}</p>}</div>
     {children}
   </Card>
 )
 
 export default function Upgrade() {
-  const { can, agents, bots, events, batches, selection, setSelection, agent: agentParam, version: versionParam, setFilter, upgradeBatch, account, sources, mode, changeTab } = useApp()
+  const { can, agents, bots: allBots, events, batches, selection, setSelection, agent: agentParam, version: versionParam, setFilter, upgradeBatch, repairMany, account, sources, mode, changeTab, scoped, tenant: myTenant } = useApp()
+  // Phiên bản đích theo tenant: tài khoản tenant chỉ thấy Agent của mình; tài khoản tổng chọn tenant trước rồi mới chọn Agent.
+  const [pickTenant, setPickTenant] = useState('')
+  const upTenant = scoped ? myTenant : (pickTenant || agentOf(agents, agentParam)?.tenant || '')
+  const tenantAgents = upTenant ? agents.filter(a => a.tenant === upTenant) : []
+  const bots = upTenant ? allBots.filter(b => b.tenant === upTenant) : allBots
+  const [threads, setThreads] = useState('5')
   const [q, setQ] = useState('')
   const [fromAgent, setFromAgent] = useState('')
   const [fromVersion, setFromVersion] = useState('')
@@ -29,8 +37,21 @@ export default function Upgrade() {
   const [confirmed, setConfirmed] = useState(false)
   const targetRef = useRef(null)
   const reviewRef = useRef(null)
-  // Đưa người dùng tới bước cần làm tiếp: chưa có đích thì bước 1, có rồi thì bước 3 (xác nhận và Upgrade).
-  const goTo = ref => { ref.current?.closest('section')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); ref.current?.focus({ preventScroll: true }) }
+  const pickRef = useRef(null)   // ô chọn Agent/phiên bản đích (bước 1)
+  const actRef = useRef(null)    // ô xác nhận + nút Upgrade (bước 3)
+  const scrollId = useRef(0)
+  // Đưa người dùng tới đúng chỗ thao tác tiếp: chưa có đích thì ô chọn Agent, có rồi thì ô xác nhận/nút Upgrade.
+  // Cuộn xong mới sáng viền và chuyển focus (preventScroll để không cuộn lần hai).
+  const goTo = async (box, fallback) => {
+    const el = box.current ?? fallback.current
+    if (!el) return
+    const id = ++scrollId.current
+    await scrollIntoViewAsync(el, { behavior: 'smooth', block: 'center' })
+    if (id !== scrollId.current) return
+    const control = box.current?.querySelector('input:not([type=hidden]):not(:disabled), button:not(:disabled)')
+    ;(control ?? fallback.current)?.focus({ preventScroll: true })
+    if (box.current) flashAttention(box.current)
+  }
   const target = { agent: agentParam, version: versionParam }
   const targetAgent = agentOf(agents, target.agent)
   const targetVersion = versionIn(targetAgent, target.version)
@@ -39,14 +60,16 @@ export default function Upgrade() {
   if (!can.act) return <PermissionNote title="Cấu hình & Upgrade" text="Upgrade dành cho vai trò vận hành (AGENT phần 2)." />
   if (mode) return <BatchView id={mode} />
 
-  const rows = bots.filter(b => includesText(`${assistantName(b)} ${b.account}`, q) && (!fromAgent || b.agent === fromAgent) && (!fromVersion || b.version === fromVersion) && (!onlySelected || selection.includes(b.key)))
+  const rows = bots.filter(b => includesText(`${staffTitle(b)} ${staffSub(b)} ${assistantName(b)} ${b.account}`, q) && (!fromAgent || (fromAgent === LEGACY_FILTER ? !!b.legacy : b.agent === fromAgent)) && (!fromVersion || b.version === fromVersion) && (!onlySelected || selection.includes(b.key)))
   const outside = selection.filter(k => !rows.some(b => b.key === k)).length
-  const selectedBots = bots.filter(b => selection.includes(b.key))
+  const selectedBots = allBots.filter(b => selection.includes(b.key))
   const classify = b => {
     const running = runningEventFor(events, b.key)
     if (running) return ['excluded', `Đang có ${running.action} từ ${eventTime(running)}`]
     if (b.status === 'off') return ['excluded', 'Trợ lý đã tắt']
+    if (upTenant && b.tenant !== upTenant) return ['excluded', 'Khác tenant của phiên bản đích']
     if (b.agent === target.agent && b.version === target.version) return ['same', 'Đã ở phiên bản đích']
+    if (b.legacy) return ['agent', 'Từ bản cũ sang Agent']
     return b.agent !== target.agent ? ['agent', 'Đổi Agent'] : ['version', 'Chỉ đổi phiên bản']
   }
   const groups = selectedBots.reduce((acc, b) => { const [k] = classify(b); (acc[k] ??= []).push(b); return acc }, {})
@@ -63,13 +86,27 @@ export default function Upgrade() {
           {recent.map(e => <Button key={e.id} size="sm" onClick={() => setFilter('mode', e.id)} className="gap-3">{eventTime(e)} · {batches[e.id].items.length} trợ lý<ResultStatus status={e.status} /></Button>)}
         </div>
       )}
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-6 xl:grid-cols-[minmax(0,1fr)_360px] xl:items-start">
+      <div className="grid min-w-0 gap-6">
       <Step n={1} title="Chọn phiên bản đích" headingRef={targetRef}>
         {!harborOk && <InlineError title="Không tải được phiên bản từ Harbor" detail="Chưa chọn được đích. Lựa chọn trợ lý vẫn được giữ." />}
-        <div className="flex flex-wrap gap-2">
-          <Select label="Agent đích" value={target.agent} onChange={e => { const a = agentOf(agents, e.target.value); setFilter('agent', e.target.value); setFilter('version', readyVersions(a)[0]?.name ?? '') }}>
-            <option value="">Chọn Agent</option>
-            {agents.map(a => <option key={a.code} value={a.code} disabled={!readyVersions(a).length}>{a.name}{!readyVersions(a).length ? ' (chưa có phiên bản)' : ''}</option>)}
-          </Select>
+        <div ref={pickRef} className="attn flex flex-wrap gap-2 justify-self-start rounded-control">
+          {!scoped && (
+            <Select label="Tenant" value={upTenant} onChange={e => {
+              const t = e.target.value
+              setPickTenant(t); setFilter('agent', ''); setFilter('version', ''); setFromAgent(''); setFromVersion('')
+              setSelection(sel => sel.filter(k => allBots.find(b => b.key === k)?.tenant === t))
+            }}>
+              <option value="">Chọn tenant</option>
+              {TENANT_IDS.map(id => <option key={id} value={id}>{TENANTS[id].name}</option>)}
+            </Select>
+          )}
+          {upTenant ? (
+            <Select label="Agent đích" value={target.agent} onChange={e => { const a = agentOf(agents, e.target.value); setFilter('agent', e.target.value); setFilter('version', readyVersions(a)[0]?.name ?? '') }}>
+              <option value="">Chọn Agent</option>
+              {tenantAgents.map(a => <option key={a.code} value={a.code} disabled={!readyVersions(a).length}>{a.name}{!readyVersions(a).length ? ' (chưa có phiên bản)' : ''}</option>)}
+            </Select>
+          ) : null}
           {targetAgent && (
             <Select label="Phiên bản đích" value={target.version} onChange={e => setFilter('version', e.target.value)} disabled={!harborOk}>
               {readyVersions(targetAgent).map(v => <option key={v.name} value={v.name}>{v.name} · build {v.at}</option>)}
@@ -86,12 +123,13 @@ export default function Upgrade() {
 
       <Step n={2} title="Chọn trợ lý">
         <div className="flex flex-wrap items-center gap-2">
-          <SearchInput label="Tìm trợ lý để chọn" placeholder="Tên trợ lý hoặc tài khoản" value={q} onChange={e => setQ(e.target.value)} className="w-full sm:w-64" />
+          <SearchInput label="Tìm trợ lý để chọn" placeholder="Họ tên, mã cán bộ hoặc trợ lý" value={q} onChange={e => setQ(e.target.value)} className="w-full sm:w-64" />
           <Select label="Agent hiện tại" value={fromAgent} onChange={e => { setFromAgent(e.target.value); setFromVersion('') }}>
             <option value="">Mọi Agent hiện tại</option>
-            {[...new Set(bots.map(b => b.agent))].map(a => <option key={a} value={a}>{a}</option>)}
+            {[...new Set(bots.map(b => b.agent).filter(Boolean))].map(a => <option key={a} value={a}>{a}</option>)}
+            {bots.some(b => b.legacy) && <option value={LEGACY_FILTER}>Bản cũ, chưa đóng gói theo Agent</option>}
           </Select>
-          {fromAgent && <Select label="Phiên bản hiện tại" value={fromVersion} onChange={e => setFromVersion(e.target.value)}><option value="">Mọi phiên bản</option>{[...new Set(bots.filter(b => b.agent === fromAgent).map(b => b.version))].map(v => <option key={v} value={v}>{v}</option>)}</Select>}
+          {fromAgent && fromAgent !== LEGACY_FILTER && <Select label="Phiên bản hiện tại" value={fromVersion} onChange={e => setFromVersion(e.target.value)}><option value="">Mọi phiên bản</option>{[...new Set(bots.filter(b => b.agent === fromAgent).map(b => b.version))].map(v => <option key={v} value={v}>{v}</option>)}</Select>}
           <Chip selected={onlySelected} onClick={() => setOnlySelected(o => !o)}>Chỉ xem đã chọn</Chip>
         </div>
         <div className="flex flex-wrap items-center gap-2 text-[15px]" aria-live="polite">
@@ -105,53 +143,27 @@ export default function Upgrade() {
         <div className="rounded-inner border border-line p-1">
           <DataTable label="Trợ lý có thể Upgrade" rows={rows} rowKey={b => b.key} page={1} pageSize={25} onPage={() => {}} unit="trợ lý"
             empty={<EmptyNote>Không có trợ lý phù hợp bộ lọc.</EmptyNote>}
-            select={{ header: <span className="sr-only">Chọn</span>, label: b => `Chọn ${assistantName(b)}`, isSelected: b => selection.includes(b.key), toggle: (b, on) => setSelection(s => on ? [...new Set([...s, b.key])] : s.filter(k => k !== b.key)) }}
+            select={{ header: <span className="sr-only">Chọn</span>, label: b => `Chọn ${staffTitle(b)}`, isSelected: b => selection.includes(b.key), toggle: (b, on) => setSelection(s => on ? [...new Set([...s, b.key])] : s.filter(k => k !== b.key)) }}
             columns={[
-              { key: 'who', header: 'Trợ lý', className: 'max-w-0 w-[34%]', cell: b => <IdentityCell mono title={assistantName(b)} sub={b.account} pressed={selection.includes(b.key)} label={`${selection.includes(b.key) ? 'Bỏ chọn' : 'Chọn'} ${assistantName(b)}`}
+              { key: 'who', header: 'Cán bộ · mã cán bộ', className: 'max-w-0 w-[22%]', cell: b => <IdentityCell title={staffTitle(b)} sub={staffSub(b)} pressed={selection.includes(b.key)} label={`${selection.includes(b.key) ? 'Bỏ chọn' : 'Chọn'} ${staffTitle(b)}`}
                 onOpen={() => setSelection(s => s.includes(b.key) ? s.filter(k => k !== b.key) : [...s, b.key])} /> },
-              { key: 'cur', header: 'Hiện tại', cell: b => <span><Mono>{b.agent}</Mono> · {b.version}</span> },
+              { key: 'cur', header: 'Hiện tại', className: 'min-w-[220px]', cell: b => b.legacy ? <span className="grid"><span className="text-muted">Bản cũ</span><Mono className="text-[13px] whitespace-nowrap text-muted">{b.legacy.tag}</Mono></span> : <span className="grid"><Mono className="whitespace-nowrap">{b.agent}</Mono><span className="text-[14px] text-muted">{b.version}</span></span> },
+              { key: 'unit', header: 'Đơn vị · phòng ban', className: 'max-w-[200px]', cell: b => <UnitCell bot={b} /> },
               { key: 'st', header: 'Trạng thái', cell: b => <BotStatus status={b.status} /> },
-              { key: 'note', header: 'Ghi chú', cell: b => target.version ? <span className="text-[14px] text-muted">{classify(b)[1]}</span> : null },
+              { key: 'note', header: 'Ghi chú', className: 'whitespace-nowrap', cell: b => target.version ? <span className="text-[14px] text-muted">{classify(b)[1]}</span> : null },
             ]}
             mobile={b => (
               <label className="flex cursor-pointer items-center gap-3 px-4 py-3">
-                <Checkbox aria-label={`Chọn ${assistantName(b)}`} checked={selection.includes(b.key)} onChange={e => { const on = e.currentTarget.checked; setSelection(s => on ? [...new Set([...s, b.key])] : s.filter(k => k !== b.key)) }} />
+                <Checkbox aria-label={`Chọn ${staffTitle(b)}`} checked={selection.includes(b.key)} onChange={e => { const on = e.currentTarget.checked; setSelection(s => on ? [...new Set([...s, b.key])] : s.filter(k => k !== b.key)) }} />
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate font-mono text-[14px] font-semibold">{assistantName(b)}</span>
-                  <span className="block truncate text-[14px] text-muted">{b.agent} · {b.version}{target.version ? ` · ${classify(b)[1]}` : ''}</span>
+                  <span className="block truncate text-[15px] font-semibold">{staffTitle(b)}</span>
+                  <span className="block truncate text-[14px] text-muted">{agentText(b)}{target.version ? ` · ${classify(b)[1]}` : ''}</span>
                 </span>
               </label>
             )}
           />
         </div>
       </Step>
-
-      <Step n={3} title="Xem lại và Upgrade" headingRef={reviewRef}>
-        {!targetVersion || !selection.length ? <p className="m-0 text-[15px] text-muted">{!targetVersion ? 'Chọn phiên bản đích.' : 'Chọn ít nhất một trợ lý.'}</p> : (
-          <>
-            <div className="grid gap-3 sm:grid-cols-4">
-              {[['agent', 'Đổi Agent'], ['version', 'Chỉ đổi phiên bản'], ['same', 'Đã ở đích (bỏ qua)'], ['excluded', 'Bị loại']].map(([k, label]) => (
-                <div key={k} className="rounded-inner bg-ground/60 px-4 py-3"><span className="block text-[28px] leading-tight tabular-nums">{groups[k]?.length ?? 0}</span><span className="text-[14px] text-muted">{label}</span></div>
-              ))}
-            </div>
-            {[...new Set(valid.map(b => `${b.agent} ${b.version}`))].map(from => (
-              <p key={from} className="m-0 text-[15px]"><Mono>{from}</Mono> → <Mono>{target.agent} {target.version}</Mono>: {valid.filter(b => `${b.agent} ${b.version}` === from).length} trợ lý</p>
-            ))}
-            {(groups.excluded ?? []).length > 0 && <ul className="m-0 grid gap-1 pl-5 text-[14px] text-muted">{groups.excluded.map(b => <li key={b.key}>{assistantName(b)}: {classify(b)[1]}</li>)}</ul>}
-            <ul className="m-0 grid gap-1 pl-5 text-[15px]">
-              <li>Mỗi trợ lý được khởi tạo lại với image đích; cán bộ có thể bị gián đoạn trong lúc chuyển.</li>
-              {olderTarget && <li>Quay về phiên bản cũ là một lần Upgrade, không phải rollback tự động. Image legacy có thể không khôi phục <Mono>openclaw.json</Mono>.</li>}
-              <li>Backend kiểm lại quyền, phiên bản và tranh chấp khi gửi; tập cuối có thể khác nếu có thay đổi.</li>
-            </ul>
-            <Checkbox checked={confirmed} onChange={e => setConfirmed(e.currentTarget.checked)} label={`Tôi đã xem tập ${valid.length} trợ lý sẽ Upgrade`} classNames={{ label: 'text-[15px]' }} />
-            <Button variant="primary" className="justify-self-start" disabled={!valid.length || !confirmed || !harborOk}
-              onClick={() => { const id = upgradeBatch({ target, keys: valid.map(b => b.key) }, account); setSelection([]); setConfirmed(false); setFilter('mode', id) }}>
-              <Icon name="upgrade" />Upgrade {valid.length} trợ lý
-            </Button>
-          </>
-        )}
-      </Step>
-
       {selection.length > 0 && (
         <div role="region" aria-label="Trợ lý đã chọn để Upgrade" className="motion-enter sticky bottom-4 z-20 flex flex-wrap items-center gap-3 rounded-panel border border-line bg-surface px-5 py-3 shadow-[0_16px_40px_-16px_rgb(6_13_32/0.35)]">
           <span className="min-w-0 flex-1 text-[15px]">
@@ -159,11 +171,48 @@ export default function Upgrade() {
             {targetVersion ? <> → <Mono>{target.agent}</Mono> {target.version}</> : <span className="text-muted"> · chưa chọn phiên bản đích</span>}
           </span>
           <Button size="sm" variant="ghost" onClick={() => setSelection([])}>Bỏ chọn</Button>
+          {(() => { const repairable = selectedBots.filter(b => b.status !== 'off' && !runningEventFor(events, b.key)); return (
+            <Button size="sm" disabled={!repairable.length} onClick={() => { repairMany(repairable, account); setSelection([]) }}
+              title="Khởi tạo lại các trợ lý đã chọn, giữ phiên bản hiện tại"><Icon name="wrench" />Repair {repairable.length}</Button>
+          ) })()}
           {targetVersion
-            ? <Button size="sm" variant="primary" onClick={() => goTo(reviewRef)}><Icon name="upgrade" />Xem lại và Upgrade</Button>
-            : <Button size="sm" variant="dark" onClick={() => goTo(targetRef)}>Chọn phiên bản đích</Button>}
+            ? <Button size="sm" variant="primary" onClick={() => goTo(actRef, reviewRef)}><Icon name="upgrade" />Xem lại và Upgrade</Button>
+            : <Button size="sm" variant="dark" onClick={() => goTo(pickRef, targetRef)}>Chọn phiên bản đích</Button>}
         </div>
       )}
+      </div>
+
+      <Step n={3} title="Xem lại và Upgrade" headingRef={reviewRef} className="xl:sticky xl:top-6 xl:max-h-[calc(100dvh-48px)] xl:overflow-y-auto xl:overscroll-contain">
+        {!targetVersion || !selection.length ? <p className="m-0 text-[15px] text-muted">{!targetVersion ? 'Chọn phiên bản đích.' : 'Chọn ít nhất một trợ lý.'}</p> : (
+          <>
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 xl:grid-cols-2">
+              {[['agent', 'Đổi Agent'], ['version', 'Chỉ đổi phiên bản'], ['same', 'Đã ở đích (bỏ qua)'], ['excluded', 'Bị loại']].map(([k, label]) => (
+                <div key={k} className="rounded-inner bg-ground/60 px-4 py-3"><span className="block text-[28px] leading-tight tabular-nums">{groups[k]?.length ?? 0}</span><span className="block text-[14px] text-muted [text-wrap:balance]">{label}</span></div>
+              ))}
+            </div>
+            {[...new Set(valid.map(agentText))].map(from => (
+              <p key={from} className="m-0 text-[15px]"><Mono>{from}</Mono> → <Mono>{target.agent} {target.version}</Mono>: {valid.filter(b => agentText(b) === from).length} trợ lý</p>
+            ))}
+            {(groups.excluded ?? []).length > 0 && <ul className="m-0 grid gap-1 pl-5 text-[14px] text-muted">{groups.excluded.map(b => <li key={b.key}>{staffTitle(b)}: {classify(b)[1]}</li>)}</ul>}
+            <ul className="m-0 grid gap-1 pl-5 text-[15px]">
+              <li>Mỗi trợ lý được khởi tạo lại với image đích; cán bộ có thể bị gián đoạn trong lúc chuyển.</li>
+              {olderTarget && <li>Quay về phiên bản cũ là một lần Upgrade, không phải rollback tự động. Image legacy có thể không khôi phục <Mono>openclaw.json</Mono>.</li>}
+              <li>Backend kiểm lại quyền, phiên bản và tranh chấp khi gửi; tập cuối có thể khác nếu có thay đổi.</li>
+            </ul>
+            <Select label="Số luồng đồng thời" visibleLabel value={threads} onChange={e => setThreads(e.target.value)} className="w-56"
+              data={['1', '3', '5', '10'].map(v => ({ value: v, label: `${v} trợ lý cùng lúc` }))} />
+            <div ref={actRef} className="attn grid justify-items-start gap-4 rounded-inner">
+            <Checkbox checked={confirmed} onChange={e => setConfirmed(e.currentTarget.checked)} label={`Tôi đã xem tập ${valid.length} trợ lý sẽ Upgrade`} classNames={{ label: 'text-[15px]' }} />
+            <Button variant="primary" disabled={!valid.length || !confirmed || !harborOk}
+              onClick={() => { const id = upgradeBatch({ target, keys: valid.map(b => b.key), threads: Number(threads) }, account); setSelection([]); setConfirmed(false); setFilter('mode', id) }}>
+              <Icon name="upgrade" />Upgrade {valid.length} trợ lý
+            </Button>
+            </div>
+          </>
+        )}
+      </Step>
+      </div>
+
     </>
   )
 }
@@ -190,11 +239,11 @@ function BatchView({ id }) {
       <Card className="p-2">
         <DataTable label="Kết quả từng trợ lý" rows={batch.items} rowKey={i => i.bot}
           columns={[
-            { key: 'who', header: 'Trợ lý', cell: i => { const b = botOf(i.bot); return <IdentityCell mono title={b ? assistantName(b) : i.bot} sub={b?.account} onOpen={b ? () => openPanel('bot', b.key) : undefined} /> } },
+            { key: 'who', header: 'Trợ lý', cell: i => { const b = botOf(i.bot); return <IdentityCell title={b ? staffTitle(b) : i.bot} sub={b ? staffSub(b) : undefined} onOpen={b ? () => openPanel('bot', b.key) : undefined} /> } },
             { key: 'res', header: 'Kết quả', cell: i => <ResultStatus status={i.status} /> },
             { key: 'err', header: 'Lỗi', cell: i => i.error ? <span className="text-[14px] text-neg">{i.error}</span> : <span className="text-muted">—</span> },
           ]}
-          mobile={i => <MobileRow title={botOf(i.bot) ? assistantName(botOf(i.bot)) : i.bot} aside={<ResultStatus status={i.status} />} meta={i.error ?? ''} onOpen={() => changeTab('assistant', { id: i.bot })} />}
+          mobile={i => <MobileRow title={botOf(i.bot) ? staffTitle(botOf(i.bot)) : i.bot} aside={<ResultStatus status={i.status} />} meta={i.error ?? ''} onOpen={() => changeTab('assistant', { id: i.bot })} />}
         />
       </Card>
       {event.status === 'pending' && <DemoBox><Button size="sm" onClick={() => resolveBatch(id)}>Trả kết quả lô</Button></DemoBox>}

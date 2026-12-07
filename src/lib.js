@@ -5,8 +5,18 @@ export const BOT_STATUS = {
   inactive: 'Không hoạt động',
   off: 'Đã tắt',
   unknown: 'Chưa có số liệu',
+  noagent: 'Chưa có Agent',
 }
-export const RESULT = { pending: 'Đang chạy', success: 'Thành công', failed: 'Lỗi' }
+/** stopped: quy trình dừng giữa chừng, không ghi kết quả cuối (khác với Lỗi). */
+export const RESULT = { pending: 'Đang chạy', success: 'Thành công', failed: 'Lỗi', stopped: 'Dừng giữa chừng' }
+
+/** Trạng thái hồ sơ cán bộ (DB AOC), tách khỏi trạng thái Agent đo từ Prometheus. */
+export const STAFF_STATUS = { active: 'Đang hoạt động', suspended: 'Tạm đình chỉ', left: 'Ngừng hoạt động' }
+export const STAFF_ROLES = ['Cấp Chuyên viên', 'Cấp Quản lý', 'Cấp Lãnh đạo']
+export const SALUTATIONS = ['Anh', 'Chị', 'Ông', 'Bà']
+
+/** Agent · phiên bản dạng chữ; bot chạy image cũ (chưa đóng gói theo Agent) ghi “Bản cũ”. */
+export const agentText = bot => bot.legacy ? `Bản cũ ${bot.legacy.tag}` : `${bot.agent} ${bot.version}`
 
 export const ROLES = {
   admin: { account: 'aoc_admin', label: 'Quản trị' },
@@ -44,6 +54,40 @@ export const podName = bot => bot.assistant ?? `openclaw-agent-${accountSlug(bot
  */
 export const assistantName = bot => `openclaw-${bot.assistant ?? accountSlug(bot)}`
 export const assistantShort = assistantName
+/**
+ * Nhãn trợ lý trong danh sách và các tab (quyết định 07/12/2026): tên cán bộ, dòng phụ là mã cán bộ.
+ * Chi tiết trợ lý (panel, trang chi tiết) vẫn dùng tên openclaw-<username>. Trợ lý dùng chung không có cán bộ: dùng tên trợ lý.
+ */
+export const staffTitle = bot => bot.staff?.fullName ?? bot.name
+export const staffSub = bot => bot.staff?.staffId ?? bot.account
+/** Đối tượng của một thao tác: một trợ lý có cán bộ thì ghi tên cán bộ, còn lại giữ phạm vi đã ghi. */
+export const eventTarget = (e, bots) => {
+  const bot = e.bots?.length === 1 ? bots.find(b => b.key === e.bots[0]) : null
+  return bot?.staff ? bot.staff.fullName : e.target
+}
 export const byName = (a, b) => a.name.localeCompare(b.name, 'vi')
 export const eventTime = e => e.day === 'yesterday' ? `Hôm qua ${e.time}` : e.time
 export const isRunning = e => e.status === 'pending'
+
+/**
+ * Cuộn tới phần tử rồi mới chạy hiệu ứng tiếp theo. scrollIntoView trả Promise ở trình duyệt mới;
+ * nơi chưa hỗ trợ thì chờ scrollend, kèm hẹn giờ khi không có gì để cuộn (guide scroll-completion-effects).
+ */
+export function scrollIntoViewAsync(el, options) {
+  const result = el.scrollIntoView(options)
+  if (result instanceof Promise) return result
+  return new Promise(resolve => {
+    let timer
+    const finish = () => { clearTimeout(timer); window.removeEventListener('scrollend', finish); window.removeEventListener('scroll', onScroll); resolve() }
+    const onScroll = () => { clearTimeout(timer); timer = setTimeout(finish, 120) }
+    window.addEventListener('scrollend', finish, { once: true })
+    window.addEventListener('scroll', onScroll, { passive: true })
+    timer = setTimeout(finish, 120)
+  })
+}
+
+/** Sáng viền cobalt một nhịp để chỉ chỗ cần thao tác. Chỉ đổi opacity của ::after (lớp .attn trong index.css). */
+export const flashAttention = el => el?.animate?.(
+  [{ opacity: 0 }, { opacity: 1, offset: 0.18 }, { opacity: 1, offset: 0.6 }, { opacity: 0 }],
+  { duration: 1400, easing: 'ease-out', pseudoElement: '::after' },
+)

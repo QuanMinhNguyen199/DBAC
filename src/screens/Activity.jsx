@@ -1,6 +1,7 @@
 import { useState } from 'react'
+import { Checkbox } from '@mantine/core'
 import { useApp } from '../store.jsx'
-import { RESULT, cx, eventTime, includesText } from '../lib.js'
+import { RESULT, cx, eventTarget, eventTime, includesText } from '../lib.js'
 import { DataTable, IdentityCell, MobileRow } from '../components/DataTable.jsx'
 import { Button, Card, EmptyNote, Icon, InlineError, ResultStatus, SearchInput, Select } from '../components/ui.jsx'
 
@@ -17,7 +18,7 @@ export function eventNote(e, events) {
 }
 
 function Filters() {
-  const { events, q, action, status, time, setFilter } = useApp()
+  const { events, q, action, status, time, hide, setFilter } = useApp()
   const [open, setOpen] = useState(false)
   const active = [action, status, time].filter(Boolean).length
   const selects = (
@@ -39,8 +40,9 @@ function Filters() {
   // Tìm kiếm và bộ lọc; trên mobile gom vào nút Bộ lọc có đếm số điều kiện.
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <SearchInput label="Tìm thao tác" placeholder="Trợ lý hoặc người làm" value={q} onChange={e => setFilter('q', e.target.value)} className="min-w-0 flex-1 sm:w-64 sm:flex-none" />
+      <SearchInput label="Tìm thao tác" placeholder="Cán bộ, trợ lý hoặc người làm" value={q} onChange={e => setFilter('q', e.target.value)} className="min-w-0 flex-1 sm:w-64 sm:flex-none" />
       <div className="hidden flex-wrap gap-2 md:flex">{selects}</div>
+      <Checkbox label="Ẩn Nhắc hộ KD" checked={hide === 'kd'} onChange={e => setFilter('hide', e.currentTarget.checked ? 'kd' : '')} classNames={{ label: 'text-[15px]' }} />
       <Button className="md:hidden" aria-expanded={open} aria-controls="activity-filters" onClick={() => setOpen(o => !o)}>
         <Icon name="settings" />Bộ lọc{active > 0 && <span aria-label="đang lọc" className="size-2 rounded-full bg-action" />}
       </Button>
@@ -51,11 +53,12 @@ function Filters() {
 
 export default function ActivityScreen() {
   const [newIds, setNewIds] = useState([])
-  const { events, activitySeen, showNewEvents, q, action, status, time, page, setFilter, clearFilters, openPanel, loading, sources, retrySource } = useApp()
+  const { events, bots, activitySeen, showNewEvents, q, action, status, time, hide, page, setFilter, clearFilters, openPanel, loading, sources, retrySource } = useApp()
+  const unitOf = e => { const units = [...new Set(e.bots.map(k => bots.find(b => b.key === k)?.staff?.unit).filter(Boolean))]; return units.length === 1 ? units[0] : units.length > 1 ? `${units.length} đơn vị` : null }
   const unseen = Math.max(0, events.length - activitySeen)
   const shown = events.slice(unseen)
-  const rows = shown.filter(e => includesText(`${e.target} ${e.actor} ${e.action}`, q)
-    && (!action || e.action === action) && (!status || e.status === status) && (time !== 'today' || e.day === 'today'))
+  const rows = shown.filter(e => includesText(`${e.target} ${eventTarget(e, bots)} ${e.actor} ${e.action}`, q)
+    && (!action || e.action === action) && (!status || e.status === status) && (time !== 'today' || e.day === 'today') && (hide !== 'kd' || e.action !== 'Nhắc hộ KD'))
   const logOk = sources.log === 'ok'
 
   return (
@@ -82,13 +85,14 @@ export default function ActivityScreen() {
             columns={[
               { key: 'time', header: 'Bắt đầu', className: 'whitespace-nowrap tabular-nums', cell: e => eventTime(e) },
               { key: 'action', header: 'Thao tác', cell: e => <IdentityCell title={e.action} onOpen={() => openPanel('event', e.id)} /> },
-              { key: 'target', header: 'Trợ lý / phạm vi', className: 'max-w-[220px]', cell: e => e.target },
+              { key: 'target', header: 'Cán bộ / phạm vi', className: 'max-w-[220px]', cell: e => eventTarget(e, bots) },
+              { key: 'unit', header: 'Đơn vị', className: 'max-w-[180px]', cell: e => unitOf(e) ?? <span className="text-muted">—</span> },
               { key: 'actor', header: 'Người làm', cell: e => <span className="text-muted">{e.actor}</span> },
-              { key: 'result', header: 'Kết quả', cell: e => <ResultStatus status={e.status} /> },
+              { key: 'result', header: 'Kết quả', cell: e => <span className="flex flex-col items-start gap-0.5"><ResultStatus status={e.status} />{e.kind === 'system' && <span className="text-[13px] text-muted">Sự kiện hệ thống</span>}</span> },
               { key: 'note', header: 'Mô tả', className: 'min-w-[220px] text-[14px] text-muted', cell: e => eventNote(e, events) },
             ]}
             mobile={e => (
-              <MobileRow onOpen={() => openPanel('event', e.id)} title={`${e.action} · ${e.target}`} aside={<ResultStatus status={e.status} />}
+              <MobileRow onOpen={() => openPanel('event', e.id)} title={`${e.action} · ${eventTarget(e, bots)}`} aside={<ResultStatus status={e.status} />}
                 meta={`${eventTime(e)} · ${e.actor} · ${eventNote(e, events)}`} />
             )}
           />

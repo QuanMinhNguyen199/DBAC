@@ -10,7 +10,7 @@
  * Dữ liệu biểu đồ dùng slate #526277; màu lỗi/cảnh báo chỉ dành cho trạng thái.
  * Tỷ lệ là định hướng diện tích thị giác, không thêm mảng tối hoặc màu trang trí để đủ phần trăm.
  */
-@theme {
+@theme static {
   --breakpoint-*: initial;
   --breakpoint-sm: 40rem;  /* 640 */
   --breakpoint-md: 48rem;  /* 768: từ đây là tablet */
@@ -98,6 +98,17 @@
   --color-brand-word: #c9d4ff;
 }
 :root[data-theme="dark"] .card-click:has(.card-link:hover) { box-shadow: 0 4px 12px rgb(0 0 0 / .35); }
+/*
+ * Mantine bị ép chế độ sáng (forceColorScheme="light"), nên hover mặc định của Menu, Pagination, Tabs, Checkbox,
+ * CloseButton… lấy xám sáng gray-0/1/2. Ở chế độ tối, trỏ các màu này về token tối để hover không thành nền trắng.
+ */
+:root[data-theme="dark"] {
+  --mantine-color-gray-0: var(--color-hover);
+  --mantine-color-gray-1: var(--color-hover);
+  --mantine-color-gray-2: var(--color-active-hover);
+  --menu-item-hover: var(--color-hover);
+}
+:root[data-theme="dark"] .mantine-Menu-item { color: var(--color-ink); }
 /* Mantine tự tô chữ trắng trên màu nhấn; ở chế độ tối nhấn là xanh sáng nên chữ phải tối. */
 .mantine-Checkbox-root { --checkbox-icon-color: var(--color-on-accent); }
 .mantine-Checkbox-input:not(:checked):not([data-indeterminate]) { background-color: var(--color-surface); }
@@ -407,3 +418,38 @@ details.motion-details[open]::details-content { block-size: auto; }
     --color-on-action: ButtonFace;
   }
 }
+
+/* Thông báo tiến trình: một vùng cố định góc trên bên phải, popover="manual" (nằm trên panel). */
+.notices {
+  position: fixed;
+  inset: 16px 16px auto auto;
+  width: min(380px, calc(100vw - 32px));
+  max-height: calc(100dvh - 32px);
+  overflow-y: auto;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-ink);
+}
+.notices:empty, .notices:not(:has(li)) { display: none; }
+
+/* Chỉ chỗ cần thao tác sau khi được đưa tới (Upgrade: chọn phiên bản đích, xác nhận). Lớp sáng nằm sẵn, chỉ animate opacity. */
+.attn { position: relative; }
+.attn::after {
+  content: ''; position: absolute; inset: -6px; border-radius: inherit; pointer-events: none; opacity: 0;
+  box-shadow: 0 0 0 2px rgb(29 78 216 / 0.55), 0 0 24px 6px rgb(29 78 216 / 0.28);
+}
+
+/* Không để một từ nằm một dòng (07/12/2026): đoạn và ô bảng ngắt dòng “pretty”, tiêu đề và đầu cột cân dòng.
+   Không đặt trên * vì có chi phí tính toán (guide typography). */
+/* Dùng text-wrap-style (không dùng shorthand text-wrap) để không ghi đè whitespace-nowrap của các ô cần một dòng. */
+@layer base {
+  p, li, td, dd, label, legend { text-wrap-style: pretty; }
+  h1, h2, h3, th { text-wrap-style: balance; }
+}
+
+/* Ô chọn tài khoản ở màn đăng nhập: radio gốc, tô màu cobalt bằng accent-color. */
+.account-option { accent-color: var(--color-accent); }
+.account-option:has(input:checked) { border-color: var(--color-accent); background: var(--color-active); }
+.account-option:has(input:focus-visible) { outline: 2px solid var(--color-focus, var(--color-accent)); outline-offset: 2px; }

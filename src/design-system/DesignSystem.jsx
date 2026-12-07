@@ -1,7 +1,6 @@
 import { useEffect, useId, useState } from 'react'
 import { Checkbox } from '@mantine/core'
-import { useApp } from '../store.jsx'
-import { LogoMark, LogoWord } from '../components/Logo.jsx'
+import { LogoWord } from '../components/Logo.jsx'
 import { DataTable } from '../components/DataTable.jsx'
 import { BotStatus, Button, Card, CopyButton, EmptyNote, Field, Icon, IconButton, InlineError, MemoryMeter, Mono, ResultStatus, Segments, Select, Skeleton, Tabs, TextInput, Toggle } from '../components/ui.jsx'
 import logoUrl from '../../brand/aoc-logo.svg?url'
@@ -39,8 +38,9 @@ function useTokens() {
 
 function contrast(a, b) {
   const luminance = value => {
-    if (!/^#[\da-f]{6}$/i.test(value || '')) return null
-    const channels = value.slice(1).match(/../g).map(v => parseInt(v, 16) / 255).map(v => v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4)
+    if (!/^#(?:[\da-f]{3}|[\da-f]{6})$/i.test(value || '')) return null
+    const hex = value.length === 4 ? value.slice(1).split('').map(v => v + v).join('') : value.slice(1)
+    const channels = hex.match(/../g).map(v => parseInt(v, 16) / 255).map(v => v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4)
     return channels.reduce((sum, v, i) => sum + v * [.2126, .7152, .0722][i], 0)
   }
   const x = luminance(a), y = luminance(b)
@@ -59,7 +59,7 @@ function Brand({ tokens }) {
   return <>
     <Section title="Thương hiệu AOC" description="Phiên bản xanh sáng. Giữ hình dáng và phần hồng tím của biểu tượng; gradient chỉ dùng trong logo.">
       <Card className="flex flex-wrap items-center justify-between gap-6 p-6">
-        <div role="img" aria-label="Logo AOC" className="flex items-center gap-4"><LogoMark className="h-20 w-24" /><LogoWord className="h-9 w-32" /></div>
+        <div role="img" aria-label="Logo AOC" className="flex items-center gap-4"><img src={markUrl} alt="" className="h-20 w-24" /><LogoWord className="h-9 w-32" /></div>
         <div className="grid gap-2"><p className="m-0 text-[14px] text-muted">Tài sản SVG dùng trong ứng dụng</p><div className="flex flex-wrap gap-3">
           <a href={logoUrl} download="aoc-logo.svg" className="inline-flex min-h-10 items-center gap-2 rounded-control border border-control px-4 text-[14px] hover:bg-hover"><Icon name="download" />Tải logo</a>
           <a href={markUrl} download="aoc-mark.svg" className="inline-flex min-h-10 items-center gap-2 rounded-control border border-control px-4 text-[14px] hover:bg-hover"><Icon name="download" />Tải biểu tượng</a>
@@ -148,8 +148,7 @@ function States() {
   </>
 }
 
-export default function DesignSystem() {
-  const { theme, setTheme } = useApp()
+export default function DesignSystem({ theme, setTheme }) {
   const [section, setSection] = useState('brand')
   const tokens = useTokens()
   return <>

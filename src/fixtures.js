@@ -23,10 +23,30 @@ export const BASE_LATEST = 'openclaw-base:2.4'
 
 const persona = (role, goal) => ({
   'AGENTS.md': '# Quy tắc làm việc\n\n- Trả lời bằng tiếng Việt, ngắn gọn, có dẫn nguồn khi tra cứu.\n- Không tự ý gửi văn bản ra ngoài khi chưa được cán bộ xác nhận.\n- Khi thiếu thông tin, hỏi lại thay vì đoán.\n',
-  'IDENTITY.md': `# Danh tính\n\nBạn là ${role} của {{don_vi}}.\n`,
+  'IDENTITY.md': `# Danh tính\n\nBạn là ${role} phục vụ __STAFF_SALUTATION__ __STAFF_FULLNAME__.\n`,
   'SOUL.md': `# Tính cách\n\nĐiềm tĩnh, lịch sự, chính xác. ${goal}\n`,
-  'USER.md': '# Người dùng\n\nCán bộ {{ho_ten}}, phòng {{phong_ban}}.\n',
+  'USER.md': '# Người dùng\n\n__STAFF_SALUTATION__ __STAFF_FULLNAME__ (mã __STAFF_ID__), __STAFF_TITLE__, __STAFF_DEPARTMENT__, __STAFF_ROLE__.\n',
 })
+/**
+ * Biến giữ chỗ hợp lệ trong persona: hệ thống điền thông tin cán bộ khi khởi động trợ lý.
+ * Không dùng cú pháp Go template {{ ... }} (theo bản aoc_ui đang chạy).
+ */
+export const STAFF_PLACEHOLDERS = {
+  __STAFF_SALUTATION__: ['Danh xưng', 'Chị'],
+  __STAFF_FULLNAME__: ['Họ và tên', 'Nguyễn Thị An'],
+  __STAFF_TITLE__: ['Chức danh', 'Chuyên viên'],
+  __STAFF_DEPARTMENT__: ['Phòng ban', 'Phòng Kỹ thuật số'],
+  __STAFF_ROLE__: ['Vai trò', 'Cấp Chuyên viên'],
+  __STAFF_ID__: ['Mã cán bộ', 'CB0000000107'],
+}
+/** Lỗi biến giữ chỗ trong một file persona: dùng {{…}} hoặc __STAFF_X__ không có trong danh sách. */
+export function placeholderIssues(text) {
+  const out = []
+  if (/\{\{[^}]*\}\}/.test(text)) out.push('Có cú pháp {{ … }}: dùng biến __STAFF_…__ thay thế.')
+  const unknown = [...new Set(text.match(/__STAFF_[A-Z_]+?__/g) ?? [])].filter(t => !STAFF_PLACEHOLDERS[t])
+  if (unknown.length) out.push(`Biến không hợp lệ: ${unknown.join(', ')}.`)
+  return out
+}
 export const PERSONA_FILES = ['AGENTS.md', 'IDENTITY.md', 'SOUL.md', 'USER.md']
 
 /**
@@ -36,7 +56,7 @@ export const PERSONA_FILES = ['AGENTS.md', 'IDENTITY.md', 'SOUL.md', 'USER.md']
  */
 export const AGENTS = [
   {
-    code: 'tro-ly-van-ban-cong-viec', name: 'Trợ lý văn bản công việc',
+    code: 'tro-ly-van-ban-cong-viec', name: 'Trợ lý văn bản công việc', tenant: 'so',
     desc: 'Soạn, tra cứu và tóm tắt văn bản hành chính cho cán bộ', updatedAt: '02/12 16:40', base: 'openclaw-base:2.3',
     branch: {
       commit: 'c2d41e90', persona: persona('trợ lý văn bản', 'Ưu tiên đúng thể thức văn bản hành chính.'),
@@ -51,7 +71,7 @@ export const AGENTS = [
     ],
   },
   {
-    code: 'tro-ly-tax-a360', name: 'Trợ lý thuế A360',
+    code: 'tro-ly-tax-a360', name: 'Trợ lý thuế A360', tenant: 'a360',
     desc: 'Hướng dẫn nghiệp vụ thuế và tra cứu người nộp thuế', updatedAt: '28/11 15:05', base: 'openclaw-base:2.3',
     branch: {
       commit: '91be02aa', persona: persona('trợ lý nghiệp vụ thuế', 'Nêu căn cứ pháp lý khi trả lời.'),
@@ -64,7 +84,20 @@ export const AGENTS = [
     ],
   },
   {
-    code: 'tro-ly-hkd-luat', name: 'Trợ lý hộ kinh doanh',
+    code: 'tro-ly-ke-khai-thue', name: 'Trợ lý kê khai thuế', tenant: 'thue',
+    desc: 'Hướng dẫn kê khai và đối chiếu tờ khai cho cán bộ chi cục (Agent minh họa)', updatedAt: '27/11 10:30', base: 'openclaw-base:2.3',
+    branch: {
+      commit: '3c9e7d41', persona: persona('trợ lý kê khai thuế', 'Chỉ rõ mẫu tờ khai và kỳ kê khai khi trả lời.'),
+      model: { primary: 'gpt-4.1', fallback: 'qwen3-32b' }, mcp: ['thue', 'vbpl'], extra: {},
+      skills: [{ name: 'tim-kiem-van-ban', source: 'base' }, { name: 'doi-chieu-to-khai', source: 'agent' }],
+    },
+    versions: [
+      { name: 'v5', commit: '3c9e7d41', at: '27/11 10:30', by: 'aoc_admin', state: 'ready', image: 'harbor.geo/aoc/tro-ly-ke-khai-thue:v5', digest: 'sha256:c41a…8f20', base: 'openclaw-base:2.3', mcp: ['thue', 'vbpl'], model: 'gpt-4.1' },
+      { name: 'v4', commit: '9d02e6b8', at: '12/11 14:05', by: 'aoc_admin', state: 'ready', image: 'harbor.geo/aoc/tro-ly-ke-khai-thue:v4', digest: 'sha256:6e18…a3d9', base: 'openclaw-base:2.3', mcp: ['thue'], model: 'gpt-4.1-mini' },
+    ],
+  },
+  {
+    code: 'tro-ly-hkd-luat', name: 'Trợ lý hộ kinh doanh', tenant: 'hkd',
     desc: 'Dùng chung cho các hộ kinh doanh; chạy theo pod nhiều chỗ', updatedAt: '20/11 08:50', base: 'openclaw-base:2.4',
     branch: {
       commit: 'a71c3f05', persona: persona('trợ lý cho hộ kinh doanh', 'Giải thích đơn giản, tránh thuật ngữ khó.'),
@@ -76,7 +109,7 @@ export const AGENTS = [
     ],
   },
   {
-    code: 'tro-ly-tiep-dan', name: 'Trợ lý tiếp dân',
+    code: 'tro-ly-tiep-dan', name: 'Trợ lý tiếp dân', tenant: 'so',
     desc: 'Tiếp nhận và phân loại phản ánh của người dân', updatedAt: '03/12 09:15', base: 'openclaw-base:2.4',
     branch: {
       commit: 'e40a9b17', persona: persona('trợ lý tiếp dân', 'Lắng nghe, tóm tắt phản ánh và hướng dẫn thủ tục.'),
@@ -92,14 +125,41 @@ export const AGENTS = [
  * Nhãn ghi/đọc của tool chỉ lấy từ metadata đã biết; “unknown” nghĩa là chưa phân loại được.
  */
 export const MCP_HEALTH = {
-  hanoiwork: { checkedAt: '09:40', list: 'ok', call: 'ok', tools: [['hanoiwork.search_tasks', 'read'], ['hanoiwork.get_dossier', 'read'], ['hanoiwork.update_task', 'write']], added: [], removed: [] },
-  plane: { checkedAt: '09:40', list: 'ok', call: 'error', callError: 'Máy chủ Plane trả 401 khi gọi mẫu plane.list_issues.', tools: [['plane.list_issues', 'read'], ['plane.create_issue', 'write'], ['plane.create_cycle', 'unknown']], added: ['plane.create_cycle'], removed: [] },
-  calendar: { checkedAt: '09:40', list: 'ok', call: 'unchecked', tools: [['calendar.list_events', 'read'], ['calendar.create_event', 'write']], added: [], removed: [] },
-  vbpl: { checkedAt: '09:40', list: 'ok', call: 'ok', tools: [['vbpl.search', 'read'], ['vbpl.get_document', 'read']], added: [], removed: ['vbpl.search_v1'] },
-  thue: { checkedAt: '09:35', list: 'error', listError: 'Hết thời gian chờ khi gọi tools/list (10 giây).', call: 'unchecked', tools: [['thue.lookup_taxpayer', 'read'], ['thue.get_declaration', 'read']], added: [], removed: [] },
-  drive: { checkedAt: null, list: 'nodata', call: 'nodata', tools: [], added: [], removed: [] },
+  hanoiwork: { checkedAt: '09:40', latency: 180, list: 'ok', call: 'ok', tools: [['hanoiwork.search_tasks', 'read'], ['hanoiwork.get_dossier', 'read'], ['hanoiwork.update_task', 'write']], added: [], removed: [] },
+  plane: { checkedAt: '09:40', latency: 2400, list: 'ok', call: 'error', errorStreak: 3, callError: 'Máy chủ Plane trả 401 khi gọi mẫu plane.list_issues.', tools: [['plane.list_issues', 'read'], ['plane.create_issue', 'write'], ['plane.create_cycle', 'unknown']], added: ['plane.create_cycle'], removed: [] },
+  calendar: { checkedAt: '09:40', latency: 240, list: 'ok', call: 'unchecked', tools: [['calendar.list_events', 'read'], ['calendar.create_event', 'write']], added: [], removed: [] },
+  vbpl: { checkedAt: '09:40', latency: 120, list: 'ok', call: 'ok', tools: [['vbpl.search', 'read'], ['vbpl.get_document', 'read']], added: [], removed: ['vbpl.search_v1'] },
+  thue: { checkedAt: '09:35', latency: null, down: true, list: 'error', listError: 'Không kết nối được: connect ECONNREFUSED sau 10 giây.', call: 'unchecked', tools: [['thue.lookup_taxpayer', 'read'], ['thue.get_declaration', 'read']], added: [], removed: [] },
+  drive: { checkedAt: null, latency: null, list: 'nodata', call: 'nodata', tools: [], added: [], removed: [] },
 }
 export const MCP_COMPARE_AT = 'lần kiểm 09:35'
+
+/** Sự kiện sức khỏe MCP gần đây (mô phỏng): mất kết nối, có tool mới, gọi tool lỗi, đã hồi phục. */
+export const MCP_EVENTS = [
+  { at: '09:41', mcp: 'plane', kind: 'callError', text: 'plane.list_issues trả 401 Unauthorized' },
+  { at: '09:35', mcp: 'thue', kind: 'down', text: 'connect ECONNREFUSED' },
+  { at: 'Hôm qua 21:10', mcp: 'plane', kind: 'newTool', text: 'Có tool chưa phân loại: plane.create_cycle', tools: ['plane.create_cycle'] },
+  { at: 'Hôm qua 08:30', mcp: 'vbpl', kind: 'recovered', text: 'Gọi mẫu thành công trở lại' },
+]
+
+/**
+ * Kết nối Plane theo trợ lý (mô phỏng). state: nokey = chưa lấy key · synced = có key, chưa áp dụng · applied = đã có MCP Plane.
+ * Hai bước tách nhau: Sync chỉ ghi key vào cấu hình hệ thống; Áp dụng mới khởi động lại trợ lý.
+ */
+export function planeOf(bot, i) {
+  const state = i % 5 === 0 ? 'nokey' : i % 4 === 1 ? 'synced' : 'applied'
+  return { state, email: state === 'nokey' ? null : `${bot.account.split('.')[0]}@plane.local`, workspace: state === 'nokey' ? null : i % 7 === 3 ? 'default' : 'so-ai', syncedAt: state === 'nokey' ? null : i % 2 ? '01/12 08:30' : '30/11 16:05' }
+}
+
+/** Mẫu danh sách LDAP/AD (prototype không đọc nội dung file Excel; dùng danh sách này để minh họa lô). */
+export const AD_SAMPLE = [
+  ['nthoa.ai', 'Nguyễn Thị Hoa', 'Chuyên viên', 'Văn phòng Sở'], ['tvbinh.ai', 'Trần Văn Bình', 'Chuyên viên', 'Văn phòng Sở'],
+  ['lmcuong.ai', 'Lê Mạnh Cường', 'Trưởng phòng', 'Trung tâm Chuyển đổi số'], ['ptdung.ai', 'Phạm Thu Dung', 'Chuyên viên', 'Trung tâm Chuyển đổi số'],
+  ['hmduc.ai', 'Hoàng Minh Đức', 'Chuyên viên', 'Chi cục Thuế khu vực I'], ['vtgiang.ai', 'Vũ Thu Giang', 'Chuyên viên', 'Chi cục Thuế khu vực I'],
+  ['dqhai.ai', 'Đỗ Quang Hải', 'Phó Giám đốc', 'Văn phòng Sở'], ['bthien.ai', 'Bùi Thu Hiền', 'Chuyên viên', 'Văn phòng Sở'],
+  ['ngkhanh.ai', 'Ngô Gia Khánh', 'Chuyên viên', 'Trung tâm Chuyển đổi số'], ['ltlinh.ai', 'Lý Thùy Linh', 'Chuyên viên', 'Chi cục Thuế khu vực I'],
+  ['', 'Cao Văn Minh', 'Chuyên viên', 'Văn phòng Sở'], ['dtnam.ai', 'Đặng Thành Nam', 'Chuyên viên', 'Trung tâm Chuyển đổi số'],
+].map(([ad, name, title, unit]) => ({ ad, name, title, unit }))
 
 /** Pod HKD (H01): sức chứa lấy từ cấu hình thực, không viết cứng 8. Đang dùng ≠ đang online. */
 export const HKD_PODS = [
@@ -118,14 +178,14 @@ export const HKD_SLOTS = [
 /** Kết quả từng trợ lý của lô Upgrade 08:42 (thao tác e7): thành công một phần. */
 export const BATCH_E7 = {
   target: { agent: 'tro-ly-van-ban-cong-viec', version: 'v7' },
-  items: [['b0', 'failed', 'Khởi tạo lại xong nhưng chưa đạt Ready sau 10 phút'], ['b2', 'failed', 'Không tải được image: hết thời gian chờ Harbor'], ['b8', 'success'], ['b11', 'success'], ['b12', 'success'], ['b14', 'success'], ['b16', 'success'], ['b18', 'success']]
+  items: [['b0', 'failed', 'Khởi tạo lại xong nhưng chưa đạt Ready sau 10 phút'], ['b6', 'failed', 'Không tải được image: hết thời gian chờ Harbor'], ['b9', 'success'], ['b12', 'success'], ['b15', 'success'], ['b18', 'success'], ['b21', 'success'], ['b24', 'success']]
     .map(([bot, status, error]) => ({ bot, status, error })),
 }
 
 /** Danh mục cán bộ cho Thêm trợ lý (T02). Nguồn định danh chưa xác nhận; prototype giả định tra theo API hiện hành. */
 export const STAFF_DIRECTORY = [
   ['Lê Thu Hà', 'lthha.han'], ['Nguyễn Văn Khải', 'nvkhai.a4'], ['Trần Thị Mỹ', 'ttmy.han'], ['Phạm Đức Thắng', 'pdthang.a4'], ['Ngô Đức Long', 'ndlong.a4'],
-].map(([name, account]) => ({ name, account: tenantAccount(account) }))
+].map(([name, account], i) => ({ name, account: tenantAccount(account, ['so', 'a360', 'thue'][i % 3]), tenant: ['so', 'a360', 'thue'][i % 3] }))
 
 /* ---------- Tình trạng khóa (K01) và trí nhớ (R01): sinh xác định theo trợ lý ---------- */
 

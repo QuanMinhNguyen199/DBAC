@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="AOC Design System: màu sắc, logo SVG, typography, component và trạng thái giao diện.">
+  <link rel="icon" href="../favicon.svg" type="image/svg+xml">
+  <script>
+    try {
+      var t = localStorage.getItem('aoc-design-system-theme') || 'light'
+      if (t === 'system') t = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
+      document.documentElement.dataset.theme = t
+    } catch (e) { document.documentElement.dataset.theme = 'light' }
+  </script>
+  <title>AOC Design System · Tài liệu giao diện</title>
+</head>
+<body>
+  <div id="root"></div>
+  <script type="module" src="../src/design-system/main.jsx"></script>
+</body>
+</html>

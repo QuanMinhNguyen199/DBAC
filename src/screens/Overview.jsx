@@ -2,9 +2,10 @@ import { useState } from 'react'
 import { HISTORY_ANNOTATION, history24h } from '../data.js'
 import { TENANT } from '../tenant.js'
 import { useApp, runningEventFor, eventsFor } from '../store.jsx'
-import { BOT_STATUS, assistantName, assistantShort, byName, cx, eventTime, formatGib, usedGib } from '../lib.js'
+import { BOT_STATUS, assistantName, byName, cx, eventTarget, eventTime, formatGib, staffSub, staffTitle, usedGib } from '../lib.js'
 import { Button, Card, CardHeader, EmptyNote, Icon, IconButton, InlineError, MemoryMeter, Meter, Mono, RESULT_ICON, Skeleton } from '../components/ui.jsx'
 import { RESULT } from '../lib.js'
+import { LEGACY_FILTER } from './Agents.jsx'
 
 const dash = <><span aria-hidden="true">—</span><span className="sr-only">Chưa có số liệu</span></>
 
@@ -47,14 +48,14 @@ function MetricsRow() {
     <div className="grid gap-x-10 gap-y-6 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-end">
       <div className="grid gap-x-6 gap-y-5 sm:grid-cols-3">
         <PillBar label="Đang hoạt động" value={counts.active} total={counts.total} loading={loading} unknown={!metricsOk} onClick={() => changeTab('agents', { status: 'active' })} />
-        <PillBar label="Bộ nhớ đo được" value={counts.measured} total={counts.total} loading={loading} unknown={!memoryOk} onClick={() => changeTab('memory')} />
+        <PillBar label="Bộ nhớ đo được" value={counts.measured} total={counts.total} loading={loading} unknown={!memoryOk} onClick={() => changeTab('agents', { sort: 'usage' })} />
         <PillBar label="Thao tác thành công" value={success} total={events.length} loading={loading} unknown={!logOk} onClick={() => changeTab('activity', { status: 'success' })} />
       </div>
       <div className="grid grid-cols-3 gap-6 lg:gap-10">
         <BigNumber loading={loading} value={metricsOk ? counts.inactive : '—'} tone={counts.inactive ? 'text-neg' : ''} icon="alert" label="Không hoạt động"
           detail={!metricsOk ? 'Chưa có số liệu' : inactiveRunning ? `${inactiveRunning} đang có thao tác` : 'Không có thao tác chạy'} onClick={() => changeTab('agents', { status: 'inactive' })} />
         <BigNumber loading={loading} value={memoryOk ? counts.high : '—'} tone={counts.high ? 'text-warn' : ''} icon="memory" label="Bộ nhớ từ 80%"
-          detail={memoryOk ? `trên ${counts.measured} đo được` : 'Chưa lấy được'} onClick={() => changeTab('memory', { status: 'high' })} />
+          detail={memoryOk ? `trên ${counts.measured} đo được` : 'Chưa lấy được'} onClick={() => changeTab('agents', { status: 'high' })} />
         <BigNumber loading={loading} value={logOk ? events.length : '—'} icon="clock" label="Thao tác 24 giờ"
           detail={logOk ? `${counts.failed} lỗi · ${counts.pending} đang chạy` : 'Chưa tải được'} onClick={() => changeTab('activity')} />
       </div>
@@ -97,7 +98,7 @@ function HourlyCard() {
               <span className="text-[40px] leading-none font-normal tracking-[-0.02em] tabular-nums">{now.value}<span className="text-[20px] text-muted">/{counts.total}</span></span>
               <span className="text-[14px] text-muted">trợ lý đang hoạt động lúc {now.label}</span>
             </div>
-            <div role="img" aria-label={summary} className="relative mt-5 grid h-[180px] grid-cols-[28px_minmax(0,1fr)] gap-2">
+            <div role="img" aria-label={summary} className="relative mt-5 grid min-h-[180px] flex-1 grid-cols-[28px_minmax(0,1fr)] gap-2">
               <div aria-hidden="true" className="flex flex-col justify-between pb-6 text-right text-[12px] text-muted tabular-nums"><span>30</span><span>20</span><span>10</span><span>0</span></div>
               <div aria-hidden="true" className="relative flex items-stretch gap-[3px]">
                 {bars.map((b, i) => (
@@ -143,8 +144,8 @@ function TodoRow({ bot, icon, detail, action }) {
     <li className="row-click -mx-2 flex items-center gap-3 rounded-inner px-2 py-2.5">
       <span aria-hidden="true" className={cx('grid size-10 flex-none place-items-center rounded-full', icon === 'alert' ? 'bg-neg-bg text-neg' : 'bg-warn-bg text-warn')}><Icon name={icon} /></span>
       <div className="min-w-0 flex-1">
-        <button type="button" onClick={() => openPanel('bot', bot.key)} className="card-link block max-w-full truncate text-left font-mono text-[14px] font-medium" title={assistantName(bot)}>{assistantShort(bot)}</button>
-        <p className="m-0 truncate text-[14px] text-muted">{detail}</p>
+        <button type="button" onClick={() => openPanel('bot', bot.key)} className="card-link block max-w-full truncate text-left text-[15px] font-medium" title={`${staffTitle(bot)} · ${assistantName(bot)}`}>{staffTitle(bot)}</button>
+        <p className="m-0 truncate text-[14px] text-muted">{staffSub(bot)} · {detail}</p>
       </div>
       {action}
     </li>
@@ -180,7 +181,7 @@ function NeedsAttention() {
   const issues = (metricsOk ? inactive.length : 0) + (memoryOk ? nearFull.length : 0)
 
   return (
-    <Card aria-labelledby="todo-title" className="area-todo flex flex-col self-start p-6">
+    <Card aria-labelledby="todo-title" className="flex flex-col p-6">
       <div className="flex items-start justify-between gap-4">
         <h2 id="todo-title" className="m-0 text-[19px] leading-7 font-normal">Cần xử lý</h2>
         <span className="text-[40px] leading-none font-normal tabular-nums">{loading || !metricsOk ? dash : issues}<span className="sr-only"> vấn đề</span></span>
@@ -196,7 +197,7 @@ function NeedsAttention() {
             </TodoGroup>
             {!memoryOk ? <InlineError className="mt-4" title="Chưa lấy được dung lượng bộ nhớ" onRetry={retrySource} /> : (
               <TodoGroup title="Bộ nhớ từ 80%" count={nearFull.length} empty="Không có trợ lý nào dùng từ 80% bộ nhớ."
-                more={<IconButton size="sm" tone="ghost" icon="arrow" label={`Xem tất cả ${nearFull.length} trợ lý dùng từ 80% bộ nhớ`} onClick={() => changeTab('memory', { status: 'high' })} />}>
+                more={<IconButton size="sm" tone="ghost" icon="arrow" label={`Xem tất cả ${nearFull.length} trợ lý dùng từ 80% bộ nhớ`} onClick={() => changeTab('agents', { status: 'high' })} />}>
                 {nearFull.slice(0, 3).map(b => (
                   <TodoRow key={b.key} bot={b} icon="memory" detail={`${formatGib(usedGib(b))}/${formatGib(b.capacityGib)} GiB · ${b.memory}%`}
                     action={<Icon name="chevron" className="size-4 text-muted" />} />
@@ -213,7 +214,7 @@ function NeedsAttention() {
 
 
 function RecentEvents() {
-  const { events, sources, changeTab, openPanel, retrySource, loading } = useApp()
+  const { events, bots, sources, changeTab, openPanel, retrySource, loading } = useApp()
   return (
     <Card aria-labelledby="recent-title" clickable className="area-recent flex flex-col">
       <CardHeader id="recent-title" title="Thao tác gần đây">
@@ -230,7 +231,7 @@ function RecentEvents() {
                       <Icon name={RESULT_ICON[e.status]} /><span className="sr-only">{RESULT[e.status]}: </span>
                     </span>
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate text-[15px]"><span className="font-medium">{e.action}</span> · {e.target}</span>
+                      <span className="block truncate text-[15px]"><span className="font-medium">{e.action}</span> · {eventTarget(e, bots)}</span>
                       <span className="block text-[14px] text-muted">{eventTime(e)} · {e.actor}</span>
                     </span>
                     <Icon name="chevron" className="size-4 text-muted" />
@@ -248,7 +249,8 @@ function RecentEvents() {
 function Distribution({ tilesOpen, onToggleTiles }) {
   const { bots, sources, changeTab } = useApp()
   const metricsOk = sources.metrics === 'ok', memoryOk = sources.memory === 'ok'
-  const groups = [...new Set(bots.map(b => b.agent))].sort().map(agent => {
+  // Trợ lý chạy image cũ (chưa đóng gói theo Agent) gom thành một nhóm “Bản cũ” ở cuối.
+  const groups = [...[...new Set(bots.map(b => b.agent).filter(Boolean))].sort(), ...(bots.some(b => b.legacy) ? [null] : [])].map(agent => {
     const list = bots.filter(b => b.agent === agent)
     const by = s => list.filter(b => b.status === s).length
     return { agent, total: list.length, active: by('active'), inactive: by('inactive'), off: by('off'), unknown: by('unknown'), high: list.filter(b => b.memory >= 80).length }
@@ -258,9 +260,9 @@ function Distribution({ tilesOpen, onToggleTiles }) {
       <CardHeader id="dist-title" title="Theo Agent" />
       <div className="flex-1 px-6">
         {groups.map((g, i) => (
-          <details key={g.agent} name="agent-dist" open={i === 0} className="motion-details group border-b border-rule last:border-0">
+          <details key={g.agent ?? 'legacy'} name="agent-dist" open={i === 0} className="motion-details group border-b border-rule last:border-0">
             <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 py-2">
-              <Mono className="text-[14px]">{g.agent}</Mono>
+              {g.agent ? <Mono className="text-[14px]">{g.agent}</Mono> : <span className="text-[14px] text-muted">Bản cũ, chưa đóng gói theo Agent</span>}
               <Icon name="chevron" className="size-4 text-muted transition-transform duration-150 group-open:rotate-90" />
             </summary>
             <dl className="m-0 grid grid-cols-[1fr_auto] gap-y-1 pb-3 text-[14px]">
@@ -272,8 +274,9 @@ function Distribution({ tilesOpen, onToggleTiles }) {
               <dt className="text-muted">Bộ nhớ từ 80%</dt><dd className="m-0 text-right tabular-nums">{memoryOk ? g.high : dash}</dd>
             </dl>
             <div className="mb-3 flex gap-2">
-              <Button size="sm" onClick={() => changeTab('agents', { agent: g.agent })}><Icon name="users" />Trợ lý</Button>
-              <Button size="sm" onClick={() => changeTab('agent', { id: g.agent })}><Icon name="layers" />Agent</Button>
+              <Button size="sm" onClick={() => changeTab('agents', { agent: g.agent ?? LEGACY_FILTER })}><Icon name="users" />Trợ lý</Button>
+              {g.agent ? <Button size="sm" onClick={() => changeTab('agent', { id: g.agent })}><Icon name="layers" />Agent</Button>
+                : <Button size="sm" onClick={() => changeTab('upgrade')}><Icon name="upgrade" />Upgrade sang Agent</Button>}
             </div>
           </details>
         ))}
@@ -281,6 +284,38 @@ function Distribution({ tilesOpen, onToggleTiles }) {
       <div className="flex items-center justify-end gap-3 px-6 pt-2 pb-5">
         <Button size="sm" aria-expanded={tilesOpen} aria-controls="tile-map" onClick={onToggleTiles}>{tilesOpen ? 'Ẩn dạng ô' : 'Xem dạng ô'}</Button>
       </div>
+    </Card>
+  )
+}
+
+/* ---------- Theo đơn vị: hoạt động / tổng của từng đơn vị, số không hoạt động ---------- */
+
+function UnitBreakdown() {
+  const { bots, sources, changeTab, loading } = useApp()
+  const metricsOk = sources.metrics === 'ok'
+  const units = [...new Set(bots.map(b => b.staff?.unit ?? 'Dùng chung (không gắn cán bộ)'))].map(unit => {
+    const list = bots.filter(b => (b.staff?.unit ?? 'Dùng chung (không gắn cán bộ)') === unit)
+    return { unit, shared: !list[0].staff, total: list.length, active: list.filter(b => b.status === 'active').length, inactive: list.filter(b => b.status === 'inactive').length }
+  }).sort((a, b) => b.inactive - a.inactive || a.unit.localeCompare(b.unit, 'vi'))
+  if (loading || !units.length) return null
+  return (
+    <Card aria-labelledby="unit-title" className="p-6">
+      <h2 id="unit-title" className="m-0 text-[19px] leading-7 font-normal">Theo đơn vị</h2>
+      <ul className="m-0 mt-3 list-none p-0">
+        {units.map(u => (
+          <li key={u.unit}>
+            <button type="button" onClick={() => changeTab('agents', u.shared ? {} : { unit: u.unit })}
+              className="-mx-2 grid w-[calc(100%+16px)] gap-1 rounded-inner px-2 py-2 text-left transition-colors duration-150 hover:bg-hover">
+              <span className="flex items-baseline justify-between gap-3">
+                <span className="min-w-0 truncate text-[15px] font-medium">{u.unit}</span>
+                <span className="flex-none text-[14px] tabular-nums">{metricsOk ? `${u.active}/${u.total}` : `—/${u.total}`}</span>
+              </span>
+              {metricsOk ? <Meter value={u.total ? (u.active / u.total) * 100 : 0} tone={u.inactive ? 'warn' : 'accent'} size={6} label={`${u.unit}: ${u.active}/${u.total} hoạt động`} /> : <span className="text-muted">{dash}</span>}
+              {metricsOk && u.inactive > 0 && <span className="text-[13px] font-medium text-neg">{u.inactive} không hoạt động</span>}
+            </button>
+          </li>
+        ))}
+      </ul>
     </Card>
   )
 }
@@ -295,7 +330,7 @@ function TileMap() {
         {[...bots].sort(byName).map(b => (
           <button key={b.key} type="button" onClick={() => openPanel('bot', b.key)}
             className={cx('min-w-0 rounded-inner border p-3 text-left transition-colors duration-150 hover:border-control', tone[b.status] || (b.memory >= 80 ? 'border-warn-line bg-warn-bg' : 'border-line bg-surface'))}>
-            <span className="block truncate font-mono text-[13px] font-medium" title={assistantName(b)}>{assistantShort(b)}</span>
+            <span className="block truncate text-[14px] font-medium" title={assistantName(b)}>{staffTitle(b)}</span>
             <span className="mt-0.5 block text-[14px] text-muted">{BOT_STATUS[b.status]}</span>
             <span className="mt-2 block"><MemoryMeter memory={b.memory} wide /></span>
           </button>
@@ -331,7 +366,10 @@ export default function Overview() {
       <MetricsRow />
       <div className="bento">
         <HourlyCard />
-        <NeedsAttention />
+        <div className="area-todo flex min-w-0 flex-col gap-4 self-start">
+          <NeedsAttention />
+          <UnitBreakdown />
+        </div>
         <Distribution tilesOpen={tilesOpen} onToggleTiles={() => setTilesOpen(o => !o)} />
         <RecentEvents />
       </div>

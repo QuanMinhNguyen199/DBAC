@@ -3,13 +3,13 @@ import { Drawer } from '@mantine/core'
 import { useMediaQuery } from '@mantine/hooks'
 import { ONBOARD_STEPS } from '../data.js'
 import { useApp, runningEventFor, eventsFor } from '../store.jsx'
-import { BOT_STATUS, MEMORY_LEVELS, ROLES, accountSlug, cx, podName, eventTime, formatGib, memoryLevelOf, usedGib, assistantName } from '../lib.js'
+import { BOT_STATUS, MEMORY_LEVELS, ROLES, STAFF_STATUS, accountSlug, cx, podName, eventTime, formatGib, memoryLevelOf, usedGib, assistantName } from '../lib.js'
 import { eventNote } from '../screens/Activity.jsx'
 import { DemoControls, systemComponents } from './Shell.jsx'
 import { McpDetail } from '../screens/Mcp.jsx'
-import { TENANT } from '../tenant.js'
+import { TENANT, tenantProfile } from '../tenant.js'
 import { HouseholdDetail } from '../screens/Hkd.jsx'
-import { BotStatus, Button, CopyButton, Icon, IconButton, MemoryLevel, MemoryMeter, Mono, ResultStatus, Segments, StatusText } from './ui.jsx'
+import { BotStatus, Button, CopyButton, DemoBox, Icon, IconButton, MemoryLevel, MemoryMeter, Mono, ResultStatus, Segments, StatusText } from './ui.jsx'
 
 /* ---------- Khung nội dung ---------- */
 
@@ -36,7 +36,29 @@ function Head({ eyebrow, title, sub, children }) {
 }
 
 const Note = ({ children }) => <p className="m-0 text-[14px] text-muted">{children}</p>
-const ViewOnly = () => <Note>Tài khoản của bạn chỉ có quyền xem.</Note>
+const ViewOnly = () => <Note>Tài khoản của bạn chỉ có quyền xem. Cần quyền vận hành để Repair/Reset.</Note>
+
+/** Hồ sơ cán bộ (DB AOC): tách khỏi trạng thái Agent. Pod dùng chung (HKD) không có hồ sơ cán bộ. */
+export function StaffRows({ staff }) {
+  if (!staff) return <Note>Trợ lý dùng chung, không gắn hồ sơ cán bộ.</Note>
+  return (
+    <dl className="m-0 grid grid-cols-[132px_minmax(0,1fr)] gap-x-3 gap-y-1.5 text-[15px]">
+      <dt className="text-muted">Họ tên</dt><dd className="m-0">{staff.fullName}</dd>
+      <dt className="text-muted">Mã cán bộ</dt><dd className="m-0"><Mono>{staff.staffId}</Mono></dd>
+      <dt className="text-muted">Đơn vị</dt><dd className="m-0">{staff.unit}</dd>
+      <dt className="text-muted">Phòng ban</dt><dd className="m-0">{staff.dept}</dd>
+      <dt className="text-muted">Vai trò</dt><dd className="m-0">{staff.role} · {staff.title}</dd>
+      <dt className="text-muted">Trạng thái cán bộ</dt><dd className="m-0">{staff.status === 'active' ? STAFF_STATUS.active : <StatusText tone="warn" icon="alert">{STAFF_STATUS[staff.status]}</StatusText>}</dd>
+      <dt className="text-muted">Ngày Onboard</dt><dd className="m-0 tabular-nums">{staff.onboardedAt ? <>{staff.onboardedAt} <span className="text-muted">· {staff.onboardedDays} ngày trước</span></> : '—'}</dd>
+    </dl>
+  )
+}
+
+/** Agent · phiên bản trong panel; trợ lý chạy image cũ ghi “Bản cũ” kèm tag image. */
+function AgentLine({ bot, onOpen }) {
+  if (bot.legacy) return <p className="m-0 text-[15px]">Bản cũ, chưa đóng gói theo Agent · <Mono className="text-[14px] text-muted">{bot.legacy.tag}</Mono></p>
+  return <button type="button" onClick={onOpen} className="m-0 text-left text-[15px] hover:underline underline-offset-4"><Mono className="text-[14px]">{bot.agent}</Mono> · <Mono className="text-[14px] text-muted">{bot.version}</Mono></button>
+}
 
 function Technical({ rows }) {
   const text = rows.map(([k, v]) => `${k}: ${v}`).join('\n')
@@ -95,30 +117,33 @@ function BotView({ id }) {
           <BotStatus status={bot.status} />
           <span className="text-[14px] text-muted">
             {bot.status === 'unknown' ? (sources.metrics !== 'ok' ? `Chưa lấy được số liệu. Lần đo thành công gần nhất lúc ${snapshot}.` : 'Prometheus không trả đủ dữ liệu để kết luận.')
-              : bot.status === 'off' ? `DB xác nhận đã tắt lúc ${bot.measuredAt}` : `Đo lúc ${bot.measuredAt}`}
+              : bot.status === 'off' ? `DB xác nhận đã tắt lúc ${bot.measuredAt}` : bot.downSince ? `Ngừng từ ${bot.downSince}, ${bot.downFor} · đo lúc ${bot.measuredAt}` : `Đo lúc ${bot.measuredAt}`}
           </span>
         </div>
         {bot.status === 'unknown' && <p className="m-0 mt-2 text-[14px]">Chưa có số liệu không có nghĩa là trợ lý đã ngừng hoạt động.</p>}
       </Section>
 
-      {bot.status === 'inactive' && (
-        <Section title="Việc cần làm">
+      {bot.status !== 'off' && (
+        <Section title={bot.status === 'inactive' ? 'Việc cần làm' : 'Thao tác'}>
           {running ? (
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-inner bg-run-bg px-4 py-3 text-run">
               <span className="text-[15px]">Đang có thao tác {running.action} từ {eventTime(running)}</span>
               <Button size="sm" onClick={() => openPanel('event', running.id)}>Xem tiến trình</Button>
             </div>
-          ) : (
-            <div className="flex flex-col gap-3">
-              {can.act && <Button variant="primary" className="self-start" onClick={() => openPanel('confirm', bot.key)}><Icon name="wrench" />Repair</Button>}
-              {!can.act && <ViewOnly />}
+          ) : can.act ? (
+            <div className="flex flex-wrap gap-2">
+              {bot.status === 'inactive' && <Button variant="primary" onClick={() => openPanel('confirm', bot.key)}><Icon name="wrench" />Repair</Button>}
+              <Button variant="danger" onClick={() => openPanel('reset', bot.key)}><Icon name="reset" />Reset</Button>
             </div>
-          )}
+          ) : <ViewOnly />}
+          {!running && can.act && <p className="m-0 mt-2 text-[14px] text-muted">Repair khởi tạo lại trợ lý. Reset xóa Agent rồi tạo lại; cả hai giữ bộ nhớ dài hạn.</p>}
         </Section>
       )}
 
+      <Section title="Cán bộ"><StaffRows staff={bot.staff} /></Section>
+
       <Section title="Agent và phiên bản">
-        <button type="button" onClick={() => goFromPanel('agent', { id: bot.agent, version: bot.version })} className="m-0 text-left text-[15px] hover:underline underline-offset-4"><Mono className="text-[14px]">{bot.agent}</Mono> · <Mono className="text-[14px] text-muted">{bot.version}</Mono></button>
+        <AgentLine bot={bot} onOpen={() => goFromPanel('agent', { id: bot.agent, version: bot.version })} />
       </Section>
 
       <Section title="Bộ nhớ dài hạn">
@@ -135,7 +160,7 @@ function BotView({ id }) {
 
       <Section title="Thao tác gần đây"><EventList list={eventsFor(events, bot.key)} /></Section>
 
-      <Technical rows={[['Namespace', TENANT.namespace], ['Pod', podName(bot)], ['PVC', `data-openclaw-agent-${slug}-0`], ['Image', `openclaw:${bot.version}`], ['Nguồn', 'Tên kỹ thuật mô phỏng']]} />
+      <Technical rows={[['Tenant', tenantProfile(bot.tenant).name], ['Namespace', tenantProfile(bot.tenant).namespace], ['Pod', podName(bot)], ['PVC', `data-openclaw-agent-${slug}-0`], ['Image', bot.legacy ? bot.legacy.image : `openclaw:${bot.version}`], ['Nguồn', 'Tên kỹ thuật mô phỏng']]} />
     </>
   )
 }
@@ -154,8 +179,8 @@ function ConfirmRepair({ id }) {
       <Section title="Phạm vi">
         <dl className="m-0 grid grid-cols-[112px_1fr] gap-x-3 gap-y-1.5 text-[15px]">
           <dt className="text-muted">Trợ lý</dt><dd className="m-0">{assistantName(bot)} ({bot.account})</dd>
-          <dt className="text-muted">Agent</dt><dd className="m-0"><Mono className="text-[14px]">{bot.agent}</Mono></dd>
-          <dt className="text-muted">Phiên bản</dt><dd className="m-0"><Mono className="text-[14px]">{bot.version}</Mono> · giữ nguyên</dd>
+          <dt className="text-muted">Agent</dt><dd className="m-0">{bot.legacy ? 'Bản cũ' : <Mono className="text-[14px]">{bot.agent}</Mono>}</dd>
+          <dt className="text-muted">Phiên bản</dt><dd className="m-0"><Mono className="text-[14px]">{bot.legacy ? bot.legacy.tag : bot.version}</Mono> · giữ nguyên</dd>
         </dl>
       </Section>
       <Section title="Lưu ý">
@@ -172,6 +197,45 @@ function ConfirmRepair({ id }) {
               <Button onClick={() => openPanel('event', running.id)}>Xem tiến trình</Button>
             </>
           ) : <Button variant="primary" onClick={() => requestRepair(bot, ROLES[role].account)}>Gửi yêu cầu Repair</Button>}
+        <Button variant="ghost" onClick={cancel}>Hủy</Button>
+      </div>
+    </>
+  )
+}
+
+/* ---------- Xác nhận Reset: xóa Agent và tạo lại, giữ bộ nhớ dài hạn ---------- */
+
+function ConfirmReset({ id }) {
+  const { bots, events, can, role, requestReset, panelBack, closePanel, drawer, openPanel } = useApp()
+  const bot = bots.find(b => b.key === id)
+  if (!bot) return <Head title="Không tìm thấy trợ lý" />
+  const running = runningEventFor(events, bot.key)
+  const cancel = (drawer?.length ?? 0) > 1 ? panelBack : closePanel
+  return (
+    <>
+      <Head eyebrow="Xác nhận thao tác" title={`Reset trợ lý ${assistantName(bot)}?`} />
+      <Section title="Phạm vi">
+        <dl className="m-0 grid grid-cols-[112px_1fr] gap-x-3 gap-y-1.5 text-[15px]">
+          <dt className="text-muted">Trợ lý</dt><dd className="m-0">{assistantName(bot)} ({bot.account})</dd>
+          {bot.staff && <><dt className="text-muted">Cán bộ</dt><dd className="m-0">{bot.staff.fullName} · {bot.staff.staffId}</dd></>}
+          <dt className="text-muted">Phiên bản</dt><dd className="m-0"><Mono className="text-[14px]">{bot.legacy ? bot.legacy.tag : `${bot.agent} ${bot.version}`}</Mono> · giữ nguyên</dd>
+        </dl>
+      </Section>
+      <Section title="Lưu ý">
+        <ul className="m-0 list-disc space-y-1 pl-5 text-[15px]">
+          <li>Agent của trợ lý được xóa và tạo lại. Trợ lý tạm gián đoạn trong lúc khởi động lại.</li>
+          <li><strong className="font-medium">Bộ nhớ dài hạn vẫn giữ nguyên.</strong> Phiên làm việc đang mở của cán bộ sẽ bị ngắt.</li>
+          <li>Không đổi phiên bản và không ảnh hưởng trợ lý khác.</li>
+        </ul>
+      </Section>
+      <div className="flex flex-wrap gap-2 border-t border-rule px-5 py-4 md:px-6">
+        {!can.act ? <ViewOnly />
+          : running ? (
+            <>
+              <p className="m-0 w-full text-[15px]">Đang có thao tác {running.action} từ {eventTime(running)}. Chờ thao tác này kết thúc trước khi gửi yêu cầu mới.</p>
+              <Button onClick={() => openPanel('event', running.id)}>Xem tiến trình</Button>
+            </>
+          ) : <Button variant="danger" onClick={() => requestReset(bot, ROLES[role].account)}>Xác nhận Reset</Button>}
         <Button variant="ghost" onClick={cancel}>Hủy</Button>
       </div>
     </>
@@ -208,7 +272,7 @@ function Steps({ event }) {
 }
 
 function EventView({ id }) {
-  const { events, bots, can, role, rerunEvent, openPanel, batches, goFromPanel } = useApp()
+  const { events, bots, can, role, rerunEvent, openPanel, batches, adBatches, goFromPanel, resolveEvent, completeOnboard } = useApp()
   const e = events.find(x => x.id === id)
   if (!e) return <Head title="Không tìm thấy thao tác" />
   const related = e.bots.map(k => bots.find(b => b.key === k)).filter(Boolean)
@@ -237,6 +301,7 @@ function EventView({ id }) {
             {prev && <Button size="sm" onClick={() => openPanel('event', prev.id)}>Xem lần lỗi {eventTime(prev)}</Button>}
             {next && <Button size="sm" onClick={() => openPanel('event', next.id)}>Xem lần chạy lại {eventTime(next)}</Button>}
             {batches[e.id] && <Button size="sm" variant="dark" onClick={() => goFromPanel('upgrade', { mode: e.id })}>Kết quả từng trợ lý<Icon name="arrow" /></Button>}
+            {adBatches[e.id] && <Button size="sm" variant="dark" onClick={() => goFromPanel('onboard', { mode: e.id })}>Kết quả từng cán bộ<Icon name="arrow" /></Button>}
           </div>
         )}
       </Section>
@@ -245,9 +310,18 @@ function EventView({ id }) {
         {hasSteps ? <Steps event={e} /> : (
 <p className="m-0 text-[15px]">{e.detail}</p>
         )}
+        {e.status === 'stopped' && <p className="m-0 mt-2 text-[14px] text-warn">Quy trình dừng giữa chừng, không ghi kết quả cuối. Kiểm tra trạng thái trợ lý trước khi chạy lại.</p>}
+        {e.status === 'pending' && e.simulated && !batches[e.id] && !adBatches[e.id] && (
+          <DemoBox className="mt-3">
+            {e.onboard ? <Button size="sm" onClick={() => completeOnboard(e.id)}>Onboard hoàn tất</Button> : <>
+              <Button size="sm" onClick={() => resolveEvent(e.id, true)}>Trả kết quả thành công</Button>
+              <Button size="sm" onClick={() => resolveEvent(e.id, false)}>Trả kết quả lỗi</Button>
+            </>}
+          </DemoBox>
+        )}
       </Section>
 
-      {e.status === 'failed' && !next && (
+      {(e.status === 'failed' || e.status === 'stopped') && !next && e.kind !== 'system' && (
         <Section title="Xử lý">
           {can.act ? (
             <>
@@ -284,7 +358,7 @@ function SystemView() {
 
 /** Cài đặt: chế độ demo (trạng thái mẫu, bảng màu, vai trò) và trạng thái hệ thống, thay khối demo ở sidebar cũ. */
 function SettingsView() {
-  const { sources, snapshot, theme, setTheme } = useApp()
+  const { sources, snapshot, theme, setTheme, can, goFromPanel } = useApp()
   return (
     <>
       <Head title="Cài đặt" sub={`Dữ liệu minh họa · kiểm tra lúc ${snapshot}`} />
@@ -303,6 +377,12 @@ function SettingsView() {
           <dt className="text-muted">Domain</dt><dd className="m-0">{TENANT.domain ?? <span className="text-muted">chưa chốt</span>}</dd>
         </dl>
       </Section>
+      {can.admin && (
+        <Section title="Công cụ quản trị">
+          <Button size="sm" onClick={() => goFromPanel('provision')}><Icon name="users" />Khởi tạo tài khoản Matrix</Button>
+          <p className="m-0 mt-2 text-[14px] text-muted">Không có trên menu. Dùng khi cần tạo lại tài khoản chat cho cán bộ và trợ lý.</p>
+        </Section>
+      )}
       <Section title="Chế độ demo"><DemoControls /></Section>
       <Section title="Trạng thái hệ thống">
         <ul className="m-0 list-none p-0">
@@ -320,8 +400,8 @@ function SettingsView() {
 
 const McpView = ({ id }) => <McpDetail id={id} Section={Section} Head={Head} />
 const HouseholdView = ({ id }) => <HouseholdDetail id={id} Section={Section} Head={Head} />
-const VIEWS = { bot: BotView, confirm: ConfirmRepair, event: EventView, system: SystemView, settings: SettingsView, mcp: McpView, household: HouseholdView }
-const BACK_LABEL = { bot: 'Quay lại trợ lý', event: 'Quay lại thao tác', confirm: 'Quay lại', system: 'Quay lại', settings: 'Quay lại', mcp: 'Quay lại MCP', household: 'Quay lại hộ' }
+const VIEWS = { bot: BotView, confirm: ConfirmRepair, reset: ConfirmReset, event: EventView, system: SystemView, settings: SettingsView, mcp: McpView, household: HouseholdView }
+const BACK_LABEL = { bot: 'Quay lại trợ lý', event: 'Quay lại thao tác', confirm: 'Quay lại', reset: 'Quay lại', system: 'Quay lại', settings: 'Quay lại', mcp: 'Quay lại MCP', household: 'Quay lại hộ' }
 
 /* ---------- Panel (Mantine Drawer): trượt từ phải, một lớp duy nhất, Esc/bấm ngoài để đóng, trả focus về chỗ mở ---------- */
 
