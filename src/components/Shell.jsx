@@ -19,6 +19,7 @@ const MORE = [
   { id: 'mcp', label: 'MCP', icon: 'plug', desc: 'Sức khỏe và phạm vi ảnh hưởng' },
   { id: 'keys', label: 'Khóa riêng', icon: 'key', desc: 'Có/thiếu khóa theo cán bộ' },
   { id: 'hkd', label: 'HKD', icon: 'box', desc: 'Pod và sổ chỗ hộ kinh doanh' },
+  { id: 'design-system', label: 'Design System', icon: 'grid', desc: 'Token và component của AOC' },
 ]
 
 /** Trạng thái thành phần suy từ nguồn dữ liệu hiện có; không viết cứng “Hệ thống ổn định”. */

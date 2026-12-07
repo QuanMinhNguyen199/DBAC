@@ -2,9 +2,9 @@
 
 **Bản chạy thử (GitHub Pages):** https://quanminhnguyen199.github.io/DBAC/
 
-Prototype Dashboard quản lý trợ lý, dựng theo `DASHBOARD-DESIGN.md` 2.4 (phạm vi P1 + P2). React 18 + Mantine 8.3 (thư viện component chính) + Tailwind CSS v4 + Vite. Dữ liệu minh họa, chưa kết nối API; bước nào cần backend có nút “Mô phỏng” riêng, không tự báo thành công.
+Prototype Dashboard quản lý trợ lý, dựng theo `DASHBOARD-DESIGN.md` 2.6 (phạm vi P1 + P2). React 18 + Mantine 8.3 (thư viện component chính) + Tailwind CSS v4 + Vite. Dữ liệu minh họa, chưa kết nối API; bước nào cần backend có nút “Mô phỏng” riêng, không tự báo thành công.
 
-Bố cục theo hướng nhìn của mẫu Grovia (video `víd/grovia.mp4` người dùng gửi ngày 04/12/2026): không sidebar, điều hướng dạng viên trên thanh trên, lưới bento với thẻ bo lớn. Theo lần review màu mới nhất: phương án A 60% trắng, 30% xanh trời rất nhạt, 10% navy của logo cho hành động; bỏ gradient và thẻ tối lớn. Chỉ lấy hướng nhìn; không dùng mã nguồn hay tài nguyên của mẫu.
+Bố cục theo hướng nhìn của mẫu Grovia (video `víd/grovia.mp4` người dùng gửi ngày 04/12/2026): không sidebar, điều hướng dạng viên trên thanh trên, lưới bento với thẻ bo lớn. Theo lần review màu mới nhất: phương án A 60% trắng, 30% xanh trời rất nhạt, 10% cobalt cho hành động; bỏ gradient và thẻ tối lớn. Chỉ lấy hướng nhìn; không dùng mã nguồn hay tài nguyên của mẫu.
 
 ```powershell
 npm install       # lần đầu
@@ -41,8 +41,15 @@ Thanh trên: **Giám sát · Agent · Trợ lý · Cấu hình & Upgrade**, và 
 | M01 MCP | `#/mcp` | Chỉ xem: kết quả probe, tool thay đổi, phạm vi ảnh hưởng theo phiên bản đang chạy |
 | K01 Khóa riêng | `#/keys` | Ma trận có/thiếu/không kiểm được, không hiện giá trị; xuất CSV cho quản trị viên |
 | H01 HKD | `#/hkd`, `#/hkd?mode=slots` | Pod và sổ chỗ; Upgrade pod có xác nhận số hộ online; gỡ hộ chỉ cho quản trị viên |
+| Design System | `#/design-system` | Menu Thêm → Design System; màu và logo, typography/kích thước, component tương tác, trạng thái mẫu; hỗ trợ sáng/tối |
 
 Panel chi tiết dùng `&panel=<loại>:<id>`. Đổi trang và mở panel thêm mục lịch sử; bộ lọc thay mục hiện tại. Mục “Cài đặt” trong menu ảnh đại diện (góc trên phải) mở panel chế độ demo (trạng thái dữ liệu, vai trò) và trạng thái nguồn.
+
+Trang Design System đọc màu và các token kích thước/chuyển động từ CSS đang áp dụng, dùng lại wrapper Mantine và bảng của ứng dụng. Form, nút và trạng thái trên trang chỉ tác động dữ liệu mẫu tại chỗ. Logo SVG được đóng gói qua Vite để tải được trên GitHub Pages. Trang được tải riêng khi mở route; deploy cùng workflow `.github/workflows/deploy.yml`.
+
+**Trang Design System:** https://quanminhnguyen199.github.io/DBAC/#/design-system
+
+Kiểm ngày 07/12/2026: build thành công; Chrome headless qua bốn tab ở 1440px/375px và hai theme sáng/tối (16 lượt), không cuộn ngang toàn trang hoặc lỗi JavaScript/console. Đã kiểm form chưa tương tác không báo lỗi, gửi thiếu tên đưa focus về ô lỗi, nhập hợp lệ/đặt lại, trạng thái trống/lỗi/thử lại, menu Thêm, tải lại route và tải SVG. Ảnh và báo cáo nằm trong `.qa/ds-*`, `.qa/design-system-review.json`; chưa kiểm Firefox/Safari, thiết bị hỗ trợ và người dùng thật.
 
 ## Cấu trúc `src/`
 

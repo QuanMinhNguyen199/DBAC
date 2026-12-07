@@ -37,7 +37,7 @@ function buildDataset(scenario, fleet) {
 /* ---------- Route: #/<route>/<id>/<sub>?bộ lọc&panel=loại:id ---------- */
 
 export const MONITOR_ROUTES = ['overview', 'agents', 'memory', 'activity']
-export const ROUTES = [...MONITOR_ROUTES, 'agent', 'assistants', 'assistant', 'onboard', 'upgrade', 'playground', 'mcp', 'keys', 'hkd']
+export const ROUTES = [...MONITOR_ROUTES, 'agent', 'assistants', 'assistant', 'onboard', 'upgrade', 'playground', 'mcp', 'keys', 'hkd', 'design-system']
 const FILTER_KEYS = ['q', 'status', 'agent', 'version', 'action', 'time', 'sort', 'page', 'mode']
 const EMPTY_FILTERS = Object.fromEntries(FILTER_KEYS.map(k => [k, '']))
 
