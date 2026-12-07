@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useRef } from 'react'
+import { useEffect, useRef } from 'react'
 import { AppProvider, MONITOR_ROUTES, useApp } from './store.jsx'
 import { MonitorLayout, Toast, Topbar } from './components/Shell.jsx'
 import Panel from './components/Panel.jsx'
@@ -12,13 +12,12 @@ import Playground from './screens/Playground.jsx'
 import Mcp from './screens/Mcp.jsx'
 import Keys from './screens/Keys.jsx'
 import Hkd from './screens/Hkd.jsx'
-const DesignSystem = lazy(() => import('./screens/DesignSystem.jsx'))
 
 const MONITOR = { overview: Overview, agents: AgentsScreen, memory: MemoryScreen, activity: ActivityScreen }
 
 function routeScreen(tab, id, sub) {
   if (tab === 'agent') return id === 'new' ? AgentCreate : !id ? AgentList : sub === 'edit' ? AgentEditor : AgentDetail
-  return { assistants: AssistantList, assistant: AssistantDetail, onboard: Onboard, upgrade: Upgrade, playground: Playground, mcp: Mcp, keys: Keys, hkd: Hkd, 'design-system': DesignSystem }[tab]
+  return { assistants: AssistantList, assistant: AssistantDetail, onboard: Onboard, upgrade: Upgrade, playground: Playground, mcp: Mcp, keys: Keys, hkd: Hkd }[tab]
 }
 
 function Layout() {
@@ -42,7 +41,7 @@ function Layout() {
         <Topbar searchRef={searchRef} />
         <main id="main" tabIndex={-1} className="flex flex-col gap-6 px-4 pt-6 pb-12 outline-none md:px-6 lg:px-8">
           {isMonitor ? <MonitorLayout><Screen /></MonitorLayout> : (
-            <div key={`${tab}:${id}:${tab === 'agent' && sub === 'edit' ? 'edit' : ''}`} className="motion-enter flex flex-col gap-6"><Suspense fallback={<p role="status" className="text-muted">Đang tải trang…</p>}><Screen /></Suspense></div>
+            <div key={`${tab}:${id}:${tab === 'agent' && sub === 'edit' ? 'edit' : ''}`} className="motion-enter flex flex-col gap-6"><Screen /></div>
           )}
         </main>
       </div>

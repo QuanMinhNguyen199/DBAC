@@ -10,7 +10,8 @@
  * Dữ liệu biểu đồ dùng slate #526277; màu lỗi/cảnh báo chỉ dành cho trạng thái.
  * Tỷ lệ là định hướng diện tích thị giác, không thêm mảng tối hoặc màu trang trí để đủ phần trăm.
  */
-@theme {
+/* Emit the complete AOC token set for the standalone design-system catalogue. */
+@theme static {
   --breakpoint-*: initial;
   --breakpoint-sm: 40rem;  /* 640 */
   --breakpoint-md: 48rem;  /* 768: từ đây là tablet */
