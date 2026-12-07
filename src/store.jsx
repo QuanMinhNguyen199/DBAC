@@ -73,7 +73,7 @@ export function AppProvider({ children }) {
   const [drawer, setDrawer] = useState(initial.panel ? [initial.panel] : null) // ngăn xếp nội dung trong panel
   const [scenario, setScenarioState] = useState('normal')
   const [role, setRole] = useState('admin')
-  // Một bảng màu duy nhất (Navy · Ice · Teal, chốt 04/12/2026): dọn lựa chọn bảng màu cũ còn lưu trong trình duyệt.
+  // Một bảng màu cobalt tươi sáng (07/12/2026): dọn lựa chọn bảng màu cũ còn lưu trong trình duyệt.
   useEffect(() => { try { localStorage.removeItem('aoc-palette') } catch { /* trình duyệt chặn: bỏ qua */ } }, [])
 
   const [fleet, setFleet] = useState(baseBots)

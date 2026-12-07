@@ -5,8 +5,9 @@
 @import "@fontsource-variable/lexend/wght.css";
 
 /*
- * Phương án A: 60% trắng, 30% xanh trời rất nhạt, 10% cobalt.
- * Dữ liệu biểu đồ dùng slate riêng; màu lỗi/cảnh báo chỉ dành cho trạng thái.
+ * Phương án A tươi sáng: 60% trắng, 30% xanh trời rất nhạt, 10% cobalt (#1D4ED8, hover #1E40AF).
+ * Hồng tím trong logo chỉ dùng cho thương hiệu, không dùng cho trạng thái.
+ * Dữ liệu biểu đồ dùng slate #526277; màu lỗi/cảnh báo chỉ dành cho trạng thái.
  * Tỷ lệ là định hướng diện tích thị giác, không thêm mảng tối hoặc màu trang trí để đủ phần trăm.
  */
 @theme {
@@ -27,6 +28,7 @@
   --color-ink: #1f2937;
   --color-muted: #526071;
   --color-data: #526277;
+  --color-meter: #3568e0;   /* thanh đo/cột biểu đồ: cobalt sáng hơn nút một bậc, không dùng xám; cột hiện tại dùng cobalt hành động */
   --color-accent: #1d4ed8;
   --color-accent-hover: #1e40af;
   --color-on-accent: #ffffff;
@@ -123,6 +125,7 @@ body {
   --color-ink: #f4f6f8;
   --color-muted: #b9c5d5;
   --color-data: #b9c5d5;
+  --color-meter: #9cb8ff;
   --color-accent: #b5ccff;
   --color-accent-hover: #d3e0ff;
   --color-on-accent: #1f2937;
@@ -257,7 +260,7 @@ details.motion-details[open]::details-content { block-size: auto; }
 
 /* ---------- Tinh chỉnh component Mantine theo token ---------- */
 /* Rãnh thanh tiến độ: cùng sắc với màu đầy, đủ tương phản để thấy phần còn lại. */
-.meter { background-color: color-mix(in oklab, var(--color-data) 16%, var(--color-surface)); }
+.meter { background-color: color-mix(in oklab, var(--color-meter) 16%, var(--color-surface)); }
 .theme-dark .meter { background-color: color-mix(in oklab, var(--color-ink) 18%, transparent); }
 /* Tab: chữ đổi màu, gạch chân là FloatingIndicator trượt ngang (components/ui.jsx). */
 .tab { position: relative; z-index: 1; height: 44px; padding-inline: 12px; font-size: 15px; font-weight: 500; color: var(--color-muted); transition: color var(--dur-fast) var(--ease-out); }
@@ -341,6 +344,7 @@ details.motion-details[open]::details-content { block-size: auto; }
     --color-ink: CanvasText;
     --color-muted: CanvasText;
     --color-data: CanvasText;
+    --color-meter: CanvasText;
     --color-line: ButtonText;
     --color-rule: CanvasText;
     --color-control: ButtonText;

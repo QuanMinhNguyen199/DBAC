@@ -160,7 +160,7 @@ export function McpCheck({ kind, value }) {
 
 /* ---------- Thanh tiến độ (Mantine Progress): phần đã đầy màu đậm trên rãnh nhạt cùng sắc ---------- */
 
-export const FILL = { accent: 'var(--color-data)', neg: 'var(--color-neg)', warn: 'var(--color-warn)', action: 'var(--color-action)' }
+export const FILL = { accent: 'var(--color-meter)', neg: 'var(--color-neg)', warn: 'var(--color-warn)', action: 'var(--color-action)' }
 export function Meter({ value, tone = 'accent', size = 8, label, className }) {
   return <Progress value={value} size={size} color={FILL[tone]} aria-label={label} className={cx('meter', className)} />
 }

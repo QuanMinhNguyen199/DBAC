@@ -105,7 +105,7 @@ function HourlyCard() {
                     {i === markIndex && <span className="absolute -top-6 right-0 z-10 rounded-control bg-surface px-2 py-0.5 text-[11px] font-medium whitespace-nowrap text-ink shadow-[inset_0_0_0_1px_var(--color-line)]">{HISTORY_ANNOTATION.name} · {HISTORY_ANNOTATION.time}</span>}
                     <div className="relative w-full flex-1">
                       <span className="absolute inset-x-0 bottom-0 mx-auto h-full w-px border-l border-dashed border-control/60" />
-                      <span className={cx('absolute inset-x-0 bottom-0 mx-auto w-[min(6px,70%)] rounded-full', b.now ? 'bg-action' : b === min ? 'bg-warn' : 'bg-data/70')} style={{ height: `${(b.value / 30) * 100}%` }} />
+                      <span className={cx('absolute inset-x-0 bottom-0 mx-auto w-[min(6px,70%)] rounded-full', b.now ? 'bg-action' : b === min ? 'bg-warn' : 'bg-meter/50')} style={{ height: `${(b.value / 30) * 100}%` }} />
                       {b.now && <span className="absolute inset-x-0 -mt-7 mx-auto w-max rounded-control bg-action px-2 text-[12px] font-medium text-on-action tabular-nums" style={{ bottom: `calc(${(b.value / 30) * 100}% + 6px)` }}>{b.value}</span>}
                       {b === min && <span className="absolute inset-x-0 mx-auto w-max text-[12px] font-medium text-warn tabular-nums" style={{ bottom: `calc(${(b.value / 30) * 100}% + 4px)` }}>{b.value}</span>}
                     </div>
@@ -116,7 +116,7 @@ function HourlyCard() {
             </div>
             {/* Chú giải: mỗi màu cột nghĩa là gì; mốc thao tác chỉ ghi trùng thời điểm, không kết luận nguyên nhân. */}
             <ul className="m-0 mt-3 flex list-none flex-wrap items-center gap-x-5 gap-y-1 p-0 text-[13px] text-muted">
-              <li className="flex items-center gap-1.5"><span aria-hidden="true" className="h-3 w-1.5 rounded-full bg-data/70" />Số trợ lý hoạt động mỗi giờ</li>
+              <li className="flex items-center gap-1.5"><span aria-hidden="true" className="h-3 w-1.5 rounded-full bg-meter/50" />Số trợ lý hoạt động mỗi giờ</li>
               <li className="flex items-center gap-1.5"><span aria-hidden="true" className="h-3 w-1.5 rounded-full bg-warn" />Thấp nhất: {min.value} lúc {min.label}</li>
               <li className="flex items-center gap-1.5"><span aria-hidden="true" className="h-3 w-1.5 rounded-full bg-action" />Hiện tại</li>
               <li>Nhãn trên cột: thao tác diễn ra lúc đó</li>

@@ -52,7 +52,7 @@ export const theme = createTheme({
     TextInput: { defaultProps: { radius: 'xl', size: 'md' } },
     Select: { defaultProps: { radius: 'xl', size: 'md' } },
     Textarea: { defaultProps: { radius: 'md', size: 'md' } },
-    Tooltip: { defaultProps: { openDelay: 250, withArrow: true, arrowSize: 6, radius: 'sm', color: '#1f2937' } },
+    Tooltip: { defaultProps: { openDelay: 250, withArrow: true, arrowSize: 6, radius: 'sm', color: 'var(--color-ink)' } },
     Checkbox: { defaultProps: { color: 'var(--color-accent)', radius: 'xs' } },
     Switch: { defaultProps: { color: 'var(--color-accent)' } },
     Progress: { defaultProps: { radius: 'xl' } },

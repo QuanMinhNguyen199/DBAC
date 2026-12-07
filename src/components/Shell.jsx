@@ -2,6 +2,7 @@ import { useEffect, useId, useState, useTransition } from 'react'
 import { Avatar, Combobox, FloatingIndicator, Indicator, Menu, Popover, TextInput, Tooltip, UnstyledButton, useCombobox } from '@mantine/core'
 import { ROLES, cx, includesText, assistantName } from '../lib.js'
 import { TENANT } from '../tenant.js'
+import { LogoMark, LogoWord } from './Logo.jsx'
 import { MONITOR_ROUTES, SCENARIOS, useApp } from '../store.jsx'
 import { ListToolbar } from '../screens/Agents.jsx'
 import { BotStatus, Icon, IconButton, SLIDE_MS, Select, Tabs, useKeepInView } from './ui.jsx'
@@ -180,11 +181,8 @@ export function Topbar({ searchRef }) {
   const r = ROLES[role]
   return (
     <header className="flex flex-wrap items-center gap-3 px-4 pt-4 md:px-6 lg:flex-nowrap lg:px-8 lg:pt-6">
-      <a href="#/overview" onClick={e => { e.preventDefault(); changeTab('overview') }} className={cx(PILL, 'gap-2.5 font-semibold')}>
-        <span aria-hidden="true" className="size-2.5 rounded-full bg-action" />AOC
-        <span className="border-l border-line pl-2.5 font-normal text-muted" title={`Tenant ${TENANT.id} · namespace ${TENANT.namespace}`}>
-          <span className="sr-only">Tenant </span>{TENANT.id}
-        </span>
+      <a href="#/overview" aria-label="AOC · Tổng quan" onClick={e => { e.preventDefault(); changeTab('overview') }} className="mr-2 inline-flex h-[42px] flex-none items-center gap-2.5 rounded-control pr-2 lg:mr-6 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus">
+        <LogoMark className="h-[38px] w-auto" /><LogoWord className="h-[21px] w-auto" />
       </a>
       <GlobalSearch inputRef={searchRef} />
 
