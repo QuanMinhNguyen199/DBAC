@@ -36,17 +36,11 @@ function buildDataset(scenario, fleet) {
 
 /* ---------- Route: #/<route>/<id>/<sub>?bộ lọc&panel=loại:id ---------- */
 
-<<<<<<< HEAD
 export const MONITOR_ROUTES = ['overview', 'agents', 'activity']
 export const ROUTES = [...MONITOR_ROUTES, 'agent', 'assistants', 'assistant', 'onboard', 'upgrade', 'playground', 'mcp', 'keys', 'plane', 'hkd', 'provision']
 const FILTER_KEYS = ['q', 'status', 'agent', 'version', 'action', 'time', 'sort', 'page', 'mode', 'unit', 'hide']
 /** Thao tác có thông báo tiến trình ở góc trên bên phải (mọi trang). */
 const NOTIFY_ACTIONS = ['Onboard', 'Onboard từ AD', 'Repair', 'Reset', 'Upgrade']
-=======
-export const MONITOR_ROUTES = ['overview', 'agents', 'memory', 'activity']
-export const ROUTES = [...MONITOR_ROUTES, 'agent', 'assistants', 'assistant', 'onboard', 'upgrade', 'playground', 'mcp', 'keys', 'hkd']
-const FILTER_KEYS = ['q', 'status', 'agent', 'version', 'action', 'time', 'sort', 'page', 'mode']
->>>>>>> 3060a22097979cd30fbdb7279e18e4fd3afbe603
 const EMPTY_FILTERS = Object.fromEntries(FILTER_KEYS.map(k => [k, '']))
 
 function parseHash(hash) {

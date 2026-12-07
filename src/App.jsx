@@ -12,21 +12,14 @@ import Playground from './screens/Playground.jsx'
 import Mcp from './screens/Mcp.jsx'
 import Keys from './screens/Keys.jsx'
 import Hkd from './screens/Hkd.jsx'
-<<<<<<< HEAD
 import Plane from './screens/Plane.jsx'
 import Provision from './screens/Provision.jsx'
-=======
->>>>>>> 3060a22097979cd30fbdb7279e18e4fd3afbe603
 
 const MONITOR = { overview: Overview, agents: AgentsScreen, memory: MemoryScreen, activity: ActivityScreen }
 
 function routeScreen(tab, id, sub) {
   if (tab === 'agent') return id === 'new' ? AgentCreate : !id ? AgentList : sub === 'edit' ? AgentEditor : AgentDetail
-<<<<<<< HEAD
   return { assistants: AssistantList, assistant: AssistantDetail, onboard: Onboard, upgrade: Upgrade, playground: Playground, mcp: Mcp, keys: Keys, plane: Plane, provision: Provision, hkd: Hkd }[tab]
-=======
-  return { assistants: AssistantList, assistant: AssistantDetail, onboard: Onboard, upgrade: Upgrade, playground: Playground, mcp: Mcp, keys: Keys, hkd: Hkd }[tab]
->>>>>>> 3060a22097979cd30fbdb7279e18e4fd3afbe603
 }
 
 function Layout() {

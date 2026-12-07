@@ -10,10 +10,6 @@
  * Dữ liệu biểu đồ dùng slate #526277; màu lỗi/cảnh báo chỉ dành cho trạng thái.
  * Tỷ lệ là định hướng diện tích thị giác, không thêm mảng tối hoặc màu trang trí để đủ phần trăm.
  */
-<<<<<<< HEAD
-=======
-/* Emit the complete AOC token set for the standalone design-system catalogue. */
->>>>>>> 3060a22097979cd30fbdb7279e18e4fd3afbe603
 @theme static {
   --breakpoint-*: initial;
   --breakpoint-sm: 40rem;  /* 640 */
