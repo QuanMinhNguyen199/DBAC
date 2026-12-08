@@ -330,8 +330,9 @@ export function useKeepInView(selector, deps) {
       const box = ref.current, el = box?.querySelector(selector)
       if (!box || !el) return
       const b = box.getBoundingClientRect(), r = el.getBoundingClientRect()
-      if (r.left < b.left) box.scrollBy({ left: r.left - b.left - 16, behavior })
-      else if (r.right > b.right) box.scrollBy({ left: r.right - b.right + 16, behavior })
+      // Lề 40px bằng vùng mờ ở mép (.tabs-scroll), để mục đang chọn không nằm trong vùng mờ.
+      if (r.left < b.left + 40) box.scrollBy({ left: r.left - b.left - 40, behavior })
+      else if (r.right > b.right - 40) box.scrollBy({ left: r.right - b.right + 40, behavior })
     }
     run('smooth')
     document.fonts?.ready.then(() => run('auto')) // độ rộng chữ đổi khi font tải xong

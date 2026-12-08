@@ -61,7 +61,8 @@ export const assistantShort = assistantName
  * Chi tiết trợ lý (panel, trang chi tiết) vẫn dùng tên openclaw-<username>. Trợ lý dùng chung không có cán bộ: dùng tên trợ lý.
  */
 export const staffTitle = bot => bot.staff?.fullName ?? bot.name
-export const staffSub = bot => bot.account
+/** Dòng phụ dưới tên: mã cán bộ (mô phỏng); trợ lý dùng chung không gắn cán bộ thì hiện tài khoản. */
+export const staffSub = bot => bot.staff?.staffId ?? bot.account
 /** Đối tượng của một thao tác: một trợ lý có cán bộ thì ghi tên cán bộ, còn lại giữ phạm vi đã ghi. */
 export const eventTarget = (e, bots) => {
   const bot = e.bots?.length === 1 ? bots.find(b => b.key === e.bots[0]) : null

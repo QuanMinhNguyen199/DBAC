@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { ALL_TENANTS, LOGIN_ACCOUNTS, TENANT, TENANTS, agentServes, setCurrentTenant } from './tenant.js'
 import { ORPHAN_AGENTS, SNAPSHOT_AT, STAFF_NO_AGENT, baseBots, initialEvents, offBot } from './data.js'
-import { AD_SAMPLE, AGENTS, BATCH_E7, HKD_SLOTS, hashOf, initialMemory, planeOf } from './fixtures.js'
+import { AD_SAMPLE, AGENTS, BATCH_E7, HKD_SLOTS, hashOf, planeOf } from './fixtures.js'
 import { ROLES, isRunning, assistantName, accountSlug } from './lib.js'
 
 /* ---------- Trạng thái mẫu (chế độ demo) ---------- */
@@ -36,8 +36,8 @@ function buildDataset(scenario, fleet) {
 
 /* ---------- Route: #/<route>/<id>/<sub>?bộ lọc&panel=loại:id ---------- */
 
-export const MONITOR_ROUTES = ['overview', 'agents', 'activity']
-export const ROUTES = [...MONITOR_ROUTES, 'agent', 'assistants', 'assistant', 'onboard', 'upgrade', 'playground', 'mcp', 'keys', 'plane', 'hkd', 'provision']
+export const MONITOR_ROUTES = ['overview', 'assistants', 'activity']
+export const ROUTES = [...MONITOR_ROUTES, 'agent', 'assistant', 'onboard', 'upgrade', 'playground', 'mcp', 'keys', 'plane', 'hkd', 'provision']
 const FILTER_KEYS = ['q', 'status', 'agent', 'version', 'action', 'time', 'sort', 'page', 'mode', 'unit', 'hide']
 /** Thao tác có thông báo tiến trình ở góc trên bên phải (mọi trang). */
 const NOTIFY_ACTIONS = ['Onboard', 'Onboard từ AD', 'Repair', 'Reset', 'Upgrade']
@@ -47,7 +47,8 @@ function parseHash(hash) {
   const [path, query = ''] = hash.replace(/^#\/?/, '').split('?')
   const [route, id = '', sub = ''] = path.split('/').map(decodeURIComponent)
   const params = new URLSearchParams(query)
-  const tab = route === 'memory' ? 'agents' : route // tab Bộ nhớ dài hạn đã gộp vào Danh sách trợ lý
+  // Một danh sách trợ lý duy nhất trong Giám sát (08/12/2026): link cũ #/agents, #/memory mở cùng danh sách.
+  const tab = route === 'memory' || route === 'agents' ? 'assistants' : route
   const view = { tab: ROUTES.includes(tab) ? tab : 'overview', id, sub, ...EMPTY_FILTERS }
   for (const k of FILTER_KEYS) view[k] = params.get(k) ?? ''
   const panel = params.get('panel')
@@ -123,9 +124,6 @@ export function AppProvider({ children }) {
     'tro-ly-cbt': { status: 'off', running: 'dev-v1', target: null },
   })
   const [chats, setChats] = useState({})
-  const [memory, setMemory] = useState({}) // khởi tạo lười theo trợ lý
-  const memoryRef = useRef(memory)
-  memoryRef.current = memory
   const [slots, setSlots] = useState(HKD_SLOTS)
   const [plane, setPlane] = useState(() => Object.fromEntries(baseBots.filter(b => b.staff).map((b, i) => [b.key, planeOf(b, i)])))
   const [adBatches, setAdBatches] = useState({})
@@ -236,7 +234,7 @@ export function AppProvider({ children }) {
       setDrawer(current => [...(current ?? []).filter(e => e.type !== 'confirm'), { type: 'event', id }])
       announce(`Đã nhận yêu cầu Repair cho ${assistantName(bot)}. Thao tác mô phỏng, không tác động hệ thống thật.`)
     },
-    /** Repair nhiều trợ lý từ màn Cấu hình & Upgrade: mỗi trợ lý một thao tác, giữ phiên bản hiện tại. */
+    /** Repair nhiều trợ lý từ thanh chọn ở Trợ lý (sau bước xác nhận): mỗi trợ lý một thao tác, giữ phiên bản hiện tại. */
     repairMany: (list, actor) => {
       list.forEach(bot => addEvent({ id: newId('e'), action: 'Repair', target: assistantName(bot), actor, status: 'pending', detail: 'Đã nhận yêu cầu, đang khôi phục trợ lý', bots: [bot.key] }))
       announce(`Đã nhận yêu cầu Repair cho ${list.length} trợ lý. Theo dõi ở thông báo góc trên hoặc tab Hoạt động.`)
@@ -258,7 +256,7 @@ export function AppProvider({ children }) {
         { ...event, id, time: nextTime(), day: 'today', actor, status: 'pending', detail: 'Đang chạy lại toàn bộ thao tác', retryOf: event.id, retriedBy: undefined, error: undefined, endedAt: undefined, step: event.step === undefined ? undefined : 0, simulated: true },
         ...list.map(e => e.id === event.id ? { ...e, retriedBy: id } : e),
       ])
-      setDrawer(current => [...(current ?? []), { type: 'event', id }])
+      setDrawer(current => [...(current ?? []).filter(d => d.type !== 'rerun'), { type: 'event', id }])
       announce(`Đã nhận yêu cầu chạy lại ${event.action} cho ${event.target}. Lần lỗi trước vẫn được giữ trong nhật ký.`)
     },
     showNewEvents: () => setActivitySeen(eventCount.current),
@@ -399,42 +397,6 @@ export function AppProvider({ children }) {
     },
     resetChat: code => { setChats(c => ({ ...c, [code]: [] })); announce('Đã xóa hội thoại sandbox của Agent này (mô phỏng).') },
 
-    /* ---------- Trí nhớ (R01): hash chống ghi đè, bản lưu để khôi phục ---------- */
-    ensureMemory: bot => setMemory(m => m[bot.key] ? m : { ...m, [bot.key]: initialMemory(bot) }),
-    /** edits: { path: { content, baseHash } } → trả kết quả từng file; xung đột không ghi đè. */
-    saveMemory: (botKey, edits) => {
-      // Tính kết quả từ bản hiện tại (ref) để trả về đồng bộ; updater của setState chạy trễ nên không dùng được.
-      const result = { saved: [], conflicts: [] }
-      const files = { ...memoryRef.current[botKey] }
-      for (const [path, { content, baseHash }] of Object.entries(edits)) {
-        const server = files[path]
-        if (server && server.hash !== baseHash) { result.conflicts.push(path); continue }
-        files[path] = { ...server, content, hash: hashOf(content), at: `04/12 ${nextTime()}`, size: content.length, snapshots: [...(server?.snapshots ?? []), ...(server ? [{ at: server.at, content: server.content }] : [])] }
-        result.saved.push(path)
-      }
-      memoryRef.current = { ...memoryRef.current, [botKey]: files }
-      setMemory(memoryRef.current)
-      return result
-    },
-    deleteMemoryFile: (botKey, path) => setMemory(m => {
-      const files = { ...m[botKey] }
-      const f = files[path]
-      files[path] = { ...f, deleted: true, snapshots: [...(f.snapshots ?? []), { at: f.at, content: f.content }] }
-      return { ...m, [botKey]: files }
-    }),
-    restoreMemory: (botKey, path, snapshot) => setMemory(m => {
-      const files = { ...m[botKey] }
-      const f = files[path]
-      files[path] = { ...f, deleted: false, content: snapshot.content, hash: hashOf(snapshot.content), at: `04/12 ${nextTime()}`, snapshots: [...(f.snapshots ?? []), ...(f.deleted ? [] : [{ at: f.at, content: f.content }])] }
-      return { ...m, [botKey]: files }
-    }),
-    /** Demo: bot vừa ghi file này → hash trên server đổi, lần lưu sau sẽ gặp 409. */
-    simulateBotWrite: (botKey, path) => setMemory(m => {
-      const f = m[botKey][path]
-      const content = `${f.content}- (bot ghi lúc ${nextTime()}) Cán bộ hỏi thêm về hạn nộp báo cáo quý.\n`
-      return { ...m, [botKey]: { ...m[botKey], [path]: { ...f, content, hash: hashOf(content), at: '04/12 vừa xong' } } }
-    }),
-
     /* ---------- HKD (H01) ---------- */
     upgradePod: (pod, actor) => {
       addEvent({ id: newId('e'), action: 'Upgrade', target: `Pod ${pod.name}`, actor, status: 'pending', detail: `Đang Upgrade pod; ${pod.online} hộ đang online có thể bị gián đoạn` })
@@ -473,7 +435,7 @@ export function AppProvider({ children }) {
     orphanAgents: scenario === 'empty' ? [] : ORPHAN_AGENTS.filter(a => !scoped || a.tenant === tenant),
     plane, adBatches, notices,
     bots, allBots, fleet, sources, loading, events: visibleEvents, counts, activitySeen, message, refreshing,
-    agents: visibleAgents, allAgents: agents, batches, sandboxes, chats, memory, slots, selection, setSelection,
+    agents: visibleAgents, allAgents: agents, batches, sandboxes, chats, slots, selection, setSelection,
     snapshot: SNAPSHOT_AT,
     ...actions,
   }

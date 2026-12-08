@@ -43,7 +43,7 @@ export default function Keys() {
       <Card className="p-2">
         <div className="dt-wrap" role="region" aria-label="Ma trận khóa theo cán bộ, cuộn ngang" tabIndex={0}>
           <table className="dt">
-            <thead><tr><th scope="col">Cán bộ</th><th scope="col">Đơn vị</th>{keys.map(k => <th key={k} scope="col"><Mono className="text-[13px]">{k}</Mono></th>)}</tr></thead>
+            <thead><tr><th scope="col">Cán bộ · mã cán bộ</th><th scope="col">Đơn vị</th>{keys.map(k => <th key={k} scope="col"><Mono className="text-[13px]">{k}</Mono></th>)}</tr></thead>
             <tbody>
               {rows.map(r => (
                 <tr key={r.bot.key}>

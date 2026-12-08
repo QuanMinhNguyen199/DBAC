@@ -229,8 +229,25 @@ body {
 }
 
 /* Hàng điều hướng và chip cuộn ngang trên màn hẹp, không cuộn cả trang. */
-.tabs-scroll { overflow-x: auto; scrollbar-width: none; }
+/* Hàng cuộn ngang (điều hướng, tab, segment): ẩn thanh cuộn, làm mờ mép còn nội dung phía sau để người dùng biết cuộn được.
+ * Độ mờ chạy theo vị trí cuộn (scroll-driven animation); hàng vừa đủ chỗ thì không có mờ. Trình duyệt chưa hỗ trợ: không mờ, vẫn cuộn. */
+@property --fade-start { syntax: "<length>"; inherits: false; initial-value: 0px; }
+@property --fade-end { syntax: "<length>"; inherits: false; initial-value: 0px; }
+.tabs-scroll {
+  overflow-x: auto; scrollbar-width: none;
+  --fade-size: 2.5rem;
+  scroll-padding-inline: var(--fade-size);
+  mask:
+    linear-gradient(black, black) no-clip subtract,
+    linear-gradient(to right, black, transparent) 0 0 / var(--fade-start) 100% no-repeat no-clip,
+    linear-gradient(to right, transparent, black) 100% 0 / var(--fade-end) 100% no-repeat no-clip;
+  animation: fade-start-in linear both, fade-end-out linear both;
+  animation-timeline: scroll(self inline);
+  animation-range: 0 var(--fade-size), calc(100% - var(--fade-size)) 100%;
+}
 .tabs-scroll::-webkit-scrollbar { display: none; }
+@keyframes fade-start-in { to { --fade-start: var(--fade-size); } }
+@keyframes fade-end-out { from { --fade-end: var(--fade-size); } }
 
 /* ---------- Chuyển động có mục đích (đặc tả §16) ---------- */
 
@@ -266,22 +283,22 @@ details.motion-details[open]::details-content { block-size: auto; }
 /* Giá trị thay đổi ở vòng tỷ lệ: chuyển tới giá trị mới, không đếm từ 0. */
 .motion-value { transition: stroke-dasharray var(--dur-slow) var(--ease-out); } /* chỉ SVG; không animate width/height */
 /* ---------- Bento Tổng quan (hướng Grovia) ----------
- * Mobile: Cần xử lý lên đầu (đặc tả §11), rồi tỷ lệ, biểu đồ, thao tác, phân bố.
+ * Mobile: Cần xử lý lên đầu (đặc tả §11), rồi biểu đồ, thao tác. Thẻ “Theo Agent” đã bỏ (08/12/2026): số liệu theo Agent xem ở tab Agent.
  * Tablet: 2 cột. Desktop ≥ 1200: 4 cột, “Cần xử lý” nằm cột phải, cao theo nội dung. */
 .bento {
   display: grid;
   gap: 16px;
   grid-template-columns: minmax(0, 1fr);
-  grid-template-areas: "todo" "hourly" "recent" "dist";
+  grid-template-areas: "todo" "hourly" "recent";
 }
 @media (min-width: 48rem) {
-  .bento { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-areas: "todo todo" "hourly hourly" "dist recent"; }
+  .bento { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-areas: "todo todo" "hourly hourly" "recent recent"; }
 }
 @media (min-width: 75rem) {
-  .bento { grid-template-columns: repeat(4, minmax(0, 1fr)); grid-template-areas: "hourly hourly hourly todo" "dist recent recent todo"; }
+  .bento { grid-template-columns: repeat(4, minmax(0, 1fr)); grid-template-areas: "hourly hourly hourly todo" "recent recent recent todo"; }
 }
 .area-todo { grid-area: todo; } .area-hourly { grid-area: hourly; }
-.area-recent { grid-area: recent; } .area-dist { grid-area: dist; }
+.area-recent { grid-area: recent; }
 
 /* Thanh “phần còn lại” kẻ sọc như mẫu: chỉ là nền, số liệu nằm trong chữ. */
 .hatch { background-image: repeating-linear-gradient(135deg, color-mix(in oklab, var(--color-ink) 14%, transparent) 0 2px, transparent 2px 9px); }

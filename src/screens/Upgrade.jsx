@@ -5,8 +5,8 @@ import { agentText, cx, eventTime, flashAttention, includesText, assistantName, 
 import { LEGACY_FILTER, UnitCell } from './Agents.jsx'
 import { Checkbox } from '@mantine/core'
 import { PageTitle, SrTitle } from '../components/Shell.jsx'
-import { DataTable, IdentityCell, MobileRow } from '../components/DataTable.jsx'
-import { BotStatus, Button, Card, CardHeader, Chip, DemoBox, EmptyNote, Icon, IconButton, InlineError, KeyValues, Mono, ResultStatus, SearchInput, Select, StatusText } from '../components/ui.jsx'
+import { DataTable, IdentityCell, MobileRow, usePageSize } from '../components/DataTable.jsx'
+import { BotStatus, Button, Card, CardHeader, Chip, DemoBox, EmptyNote, Field, Icon, IconButton, InlineError, KeyValues, Mono, ResultStatus, SearchInput, Select, StatusText, TextInput } from '../components/ui.jsx'
 import { PermissionNote } from './AgentWs.jsx'
 import { TENANTS, TENANT_IDS, agentServes } from '../tenant.js'
 
@@ -14,6 +14,9 @@ import { TENANTS, TENANT_IDS, agentServes } from '../tenant.js'
  * T03. Cấu hình & Upgrade: chọn phiên bản đích → chọn trợ lý → xem lại → theo dõi lô.
  * API chỉ nhận image hợp lệ; không canary, không rollback tự động (AGENT phần 2).
  * ====================================================================== */
+
+/** Số trợ lý Upgrade cùng lúc tối đa (quyết định người dùng 08/12/2026). */
+const MAX_THREADS = 5
 
 const Step = ({ n, title, children, meta, headingRef, className }) => (
   <Card className={cx('grid scroll-mt-6 gap-4 p-6', className)}>
@@ -23,17 +26,20 @@ const Step = ({ n, title, children, meta, headingRef, className }) => (
 )
 
 export default function Upgrade() {
-  const { can, agents, bots: allBots, events, batches, selection, setSelection, agent: agentParam, version: versionParam, setFilter, upgradeBatch, repairMany, account, sources, mode, changeTab, scoped, tenant: myTenant } = useApp()
+  const { can, agents, bots: allBots, events, batches, selection, setSelection, agent: agentParam, version: versionParam, setFilter, upgradeBatch, account, sources, mode, changeTab, scoped, tenant: myTenant } = useApp()
   // Phiên bản đích theo tenant: tài khoản tenant chỉ thấy Agent của mình; tài khoản tổng chọn tenant trước rồi mới chọn Agent.
   const [pickTenant, setPickTenant] = useState('')
   const upTenant = scoped ? myTenant : (pickTenant || agentOf(agents, agentParam)?.tenant || '')
   const tenantAgents = upTenant ? agents.filter(a => agentServes(a, upTenant)) : []
   const bots = upTenant ? allBots.filter(b => b.tenant === upTenant) : allBots
-  const [threads, setThreads] = useState('5')
+  const [threads, setThreads] = useState(String(MAX_THREADS))
+  const threadsError = !/^\d+$/.test(threads) || Number(threads) < 1 ? 'Nhập một số nguyên từ 1 trở lên.' : Number(threads) > MAX_THREADS ? `Tối đa ${MAX_THREADS} luồng.` : null
   const [q, setQ] = useState('')
   const [fromAgent, setFromAgent] = useState('')
   const [fromVersion, setFromVersion] = useState('')
   const [onlySelected, setOnlySelected] = useState(false)
+  const [page, setPage] = useState(1)
+  const sizing = usePageSize('upgrade-pick')
   const [confirmed, setConfirmed] = useState(false)
   const targetRef = useRef(null)
   const reviewRef = useRef(null)
@@ -57,11 +63,14 @@ export default function Upgrade() {
   const targetVersion = versionIn(targetAgent, target.version)
   const harborOk = sources.harbor === 'ok'
 
-  if (!can.act) return <PermissionNote title="Cấu hình & Upgrade" text="Upgrade dành cho vai trò vận hành (AGENT phần 2)." />
+  if (!can.act) return <PermissionNote title="Cấu hình & Upgrade" text="Upgrade cần vai trò Vận hành. Liên hệ quản trị viên AOC của đơn vị để được cấp quyền." />
   if (mode) return <BatchView id={mode} />
 
   const rows = bots.filter(b => includesText(`${staffTitle(b)} ${staffSub(b)} ${assistantName(b)} ${b.account}`, q) && (!fromAgent || (fromAgent === LEGACY_FILTER ? !!b.legacy : b.agent === fromAgent)) && (!fromVersion || b.version === fromVersion) && (!onlySelected || selection.includes(b.key)))
   const outside = selection.filter(k => !rows.some(b => b.key === k)).length
+  // Bộ lọc đổi thì trang hiện tại có thể vượt số trang: kẹp lại thay vì hiện trang rỗng.
+  const pageCount = Math.max(1, Math.ceil(rows.length / sizing.pageSize)), curPage = Math.min(page, pageCount)
+  const pageRows = rows.slice((curPage - 1) * sizing.pageSize, curPage * sizing.pageSize)
   const selectedBots = allBots.filter(b => selection.includes(b.key))
   const classify = b => {
     const running = runningEventFor(events, b.key)
@@ -123,7 +132,7 @@ export default function Upgrade() {
 
       <Step n={2} title="Chọn trợ lý">
         <div className="flex flex-wrap items-center gap-2">
-          <SearchInput label="Tìm trợ lý để chọn" placeholder="Họ tên, mã cán bộ hoặc trợ lý" value={q} onChange={e => setQ(e.target.value)} className="w-full sm:w-64" />
+          <SearchInput label="Tìm trợ lý để chọn" placeholder="Họ tên hoặc mã cán bộ" value={q} onChange={e => { setQ(e.target.value); setPage(1) }} className="w-full sm:w-64" />
           <Select label="Agent hiện tại" value={fromAgent} onChange={e => { setFromAgent(e.target.value); setFromVersion('') }}>
             <option value="">Mọi Agent hiện tại</option>
             {[...new Set(bots.map(b => b.agent).filter(Boolean))].map(a => <option key={a} value={a}>{a}</option>)}
@@ -135,13 +144,12 @@ export default function Upgrade() {
         <div className="flex flex-wrap items-center gap-2 text-[15px]" aria-live="polite">
           <strong className="font-medium tabular-nums">{selection.length}</strong> trợ lý đã chọn{outside > 0 && <span className="text-muted">· {outside} ngoài bộ lọc hiện tại</span>}
           <span className="ml-auto flex flex-wrap gap-2">
-            <Button size="sm" onClick={() => setSelection(s => [...new Set([...s, ...rows.slice(0, 25).map(b => b.key)])])}>Chọn trang này</Button>
-            <Button size="sm" disabled title="API chưa xác nhận chọn toàn bộ theo bộ lọc">Chọn tất cả {rows.length} kết quả</Button>
+            <Button size="sm" onClick={() => setSelection(s => [...new Set([...s, ...pageRows.map(b => b.key)])])}>Chọn trang này</Button>
             {selection.length > 0 && <Button size="sm" variant="ghost" onClick={() => setSelection([])}>Bỏ chọn</Button>}
           </span>
         </div>
         <div className="rounded-inner border border-line p-1">
-          <DataTable label="Trợ lý có thể Upgrade" rows={rows} rowKey={b => b.key} page={1} pageSize={25} onPage={() => {}} unit="trợ lý"
+          <DataTable label="Trợ lý có thể Upgrade" rows={rows} rowKey={b => b.key} page={curPage} {...sizing} onPage={setPage} unit="trợ lý"
             empty={<EmptyNote>Không có trợ lý phù hợp bộ lọc.</EmptyNote>}
             select={{ header: <span className="sr-only">Chọn</span>, label: b => `Chọn ${staffTitle(b)}`, isSelected: b => selection.includes(b.key), toggle: (b, on) => setSelection(s => on ? [...new Set([...s, b.key])] : s.filter(k => k !== b.key)) }}
             columns={[
@@ -171,10 +179,6 @@ export default function Upgrade() {
             {targetVersion ? <> → <Mono>{target.agent}</Mono> {target.version}</> : <span className="text-muted"> · chưa chọn phiên bản đích</span>}
           </span>
           <Button size="sm" variant="ghost" onClick={() => setSelection([])}>Bỏ chọn</Button>
-          {(() => { const repairable = selectedBots.filter(b => b.status !== 'off' && !runningEventFor(events, b.key)); return (
-            <Button size="sm" disabled={!repairable.length} onClick={() => { repairMany(repairable, account); setSelection([]) }}
-              title="Khởi tạo lại các trợ lý đã chọn, giữ phiên bản hiện tại"><Icon name="wrench" />Repair {repairable.length}</Button>
-          ) })()}
           {targetVersion
             ? <Button size="sm" variant="primary" onClick={() => goTo(actRef, reviewRef)}><Icon name="upgrade" />Xem lại và Upgrade</Button>
             : <Button size="sm" variant="dark" onClick={() => goTo(pickRef, targetRef)}>Chọn phiên bản đích</Button>}
@@ -199,11 +203,13 @@ export default function Upgrade() {
               {olderTarget && <li>Quay về phiên bản cũ là một lần Upgrade, không phải rollback tự động. Image legacy có thể không khôi phục <Mono>openclaw.json</Mono>.</li>}
               <li>Backend kiểm lại quyền, phiên bản và tranh chấp khi gửi; tập cuối có thể khác nếu có thay đổi.</li>
             </ul>
-            <Select label="Số luồng đồng thời" visibleLabel value={threads} onChange={e => setThreads(e.target.value)} className="w-56"
-              data={['1', '3', '5', '10'].map(v => ({ value: v, label: `${v} trợ lý cùng lúc` }))} />
+            <Field label="Số luồng đồng thời" id="up-threads" className="w-56" error={threadsError}>
+              <TextInput id="up-threads" inputMode="numeric" autoComplete="off" value={threads} onChange={e => setThreads(e.currentTarget.value.trim())}
+                aria-invalid={!!threadsError || undefined} aria-describedby={threadsError ? 'up-threads-error' : undefined} />
+            </Field>
             <div ref={actRef} className="attn grid justify-items-start gap-4 rounded-inner">
             <Checkbox checked={confirmed} onChange={e => setConfirmed(e.currentTarget.checked)} label={`Tôi đã xem tập ${valid.length} trợ lý sẽ Upgrade`} classNames={{ label: 'text-[15px]' }} />
-            <Button variant="primary" disabled={!valid.length || !confirmed || !harborOk}
+            <Button variant="primary" disabled={!valid.length || !confirmed || !harborOk || !!threadsError}
               onClick={() => { const id = upgradeBatch({ target, keys: valid.map(b => b.key), threads: Number(threads) }, account); setSelection([]); setConfirmed(false); setFilter('mode', id) }}>
               <Icon name="upgrade" />Upgrade {valid.length} trợ lý
             </Button>
@@ -220,7 +226,7 @@ export default function Upgrade() {
 /* ---------- Bước 4: theo dõi lô (mở lại được từ Hoạt động khi có batch ID) ---------- */
 
 function BatchView({ id }) {
-  const { batches, events, bots, fleet, setFilter, resolveBatch, openPanel, changeTab } = useApp()
+  const { batches, events, bots, fleet, setFilter, resolveBatch, openPanel, changeTab, setSelection } = useApp()
   const batch = batches[id]
   const event = events.find(e => e.id === id)
   if (!batch || !event) return <Card><EmptyNote action={<Button onClick={() => setFilter('mode', '')}>Về Cấu hình & Upgrade</Button>}>Không tìm thấy lô này.</EmptyNote></Card>
@@ -236,10 +242,18 @@ function BatchView({ id }) {
           <Card key={k} className="px-6 py-4"><span className={cx('block text-[36px] leading-tight tabular-nums', k === 'failed' && n(k) && 'text-neg')}>{n(k)}</span><span className="text-[14px] text-muted">{label} / {batch.items.length}</span></Card>
         ))}
       </div>
+      {n('failed') > 0 && event.status !== 'pending' && (
+        <div className="flex flex-wrap items-center gap-3 rounded-panel border border-neg-line bg-surface px-5 py-3">
+          <p className="m-0 min-w-0 flex-1 text-[15px]">{n('failed')} trợ lý lỗi vẫn chạy phiên bản cũ. Upgrade lại chỉ chọn các trợ lý này, qua bước xem lại; trợ lý đã xong không bị chạy lại.</p>
+          <Button size="sm" variant="primary" onClick={() => { setSelection(batch.items.filter(i => i.status === 'failed').map(i => i.bot)); changeTab('upgrade', batch.target) }}>
+            <Icon name="upgrade" />Upgrade lại {n('failed')} trợ lý lỗi
+          </Button>
+        </div>
+      )}
       <Card className="p-2">
         <DataTable label="Kết quả từng trợ lý" rows={batch.items} rowKey={i => i.bot}
           columns={[
-            { key: 'who', header: 'Trợ lý', cell: i => { const b = botOf(i.bot); return <IdentityCell title={b ? staffTitle(b) : i.bot} sub={b ? staffSub(b) : undefined} onOpen={b ? () => openPanel('bot', b.key) : undefined} /> } },
+            { key: 'who', header: 'Cán bộ · mã cán bộ', cell: i => { const b = botOf(i.bot); return <IdentityCell title={b ? staffTitle(b) : i.bot} sub={b ? staffSub(b) : undefined} onOpen={b ? () => openPanel('bot', b.key) : undefined} /> } },
             { key: 'res', header: 'Kết quả', cell: i => <ResultStatus status={i.status} /> },
             { key: 'err', header: 'Lỗi', cell: i => i.error ? <span className="text-[14px] text-neg">{i.error}</span> : <span className="text-muted">—</span> },
           ]}

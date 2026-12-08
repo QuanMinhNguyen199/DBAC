@@ -6,22 +6,20 @@ import { LOGIN_ACCOUNTS, TENANT } from '../tenant.js'
 import { TenantLogo } from './TenantLogo.jsx'
 import { LogoMark, LogoWord } from './Logo.jsx'
 import { MONITOR_ROUTES, SCENARIOS, useApp } from '../store.jsx'
-import { ListToolbar } from '../screens/Agents.jsx'
 import { BotStatus, Button, Icon, IconButton, RESULT_ICON, SLIDE_MS, Select, Tabs, useKeepInView } from './ui.jsx'
 
 /* Workspace chính trên thanh trên; các workspace phụ nằm trong “Thêm” (quyết định người dùng 04/12/2026). */
 const NAV = [
-  { id: 'overview', label: 'Giám sát', match: MONITOR_ROUTES },
+  { id: 'overview', label: 'Giám sát', match: [...MONITOR_ROUTES, 'assistant', 'onboard'] },
   { id: 'agent', label: 'Agent', match: ['agent'] },
-  { id: 'assistants', label: 'Trợ lý', match: ['assistants', 'assistant', 'onboard'] },
   { id: 'upgrade', label: 'Cấu hình & Upgrade', match: ['upgrade'] },
 ]
 const MORE = [
-  { id: 'playground', label: 'Playground', icon: 'chat', desc: 'Thử phiên bản trên sandbox' },
-  { id: 'mcp', label: 'MCP', icon: 'plug', desc: 'Sức khỏe và phạm vi ảnh hưởng' },
-  { id: 'keys', label: 'Khóa riêng', icon: 'key', desc: 'Có/thiếu khóa theo cán bộ' },
-  { id: 'plane', label: 'Kết nối Plane', icon: 'git', desc: 'Lấy key và áp dụng MCP Plane' },
-  { id: 'hkd', label: 'HKD', icon: 'box', desc: 'Pod và sổ chỗ hộ kinh doanh' },
+  { id: 'playground', label: 'Playground', icon: 'chat' },
+  { id: 'mcp', label: 'MCP', icon: 'plug' },
+  { id: 'keys', label: 'Khóa riêng', icon: 'key' },
+  { id: 'plane', label: 'Kết nối Plane', icon: 'git' },
+  { id: 'hkd', label: 'HKD', icon: 'box' },
 ]
 
 /** Trạng thái thành phần suy từ nguồn dữ liệu hiện có; không viết cứng “Hệ thống ổn định”. */
@@ -70,7 +68,7 @@ function GlobalSearch({ inputRef }) {
       <Combobox store={combobox} onOptionSubmit={key => { openPanel('bot', key); combobox.closeDropdown() }} transitionProps={{ transition: 'pop-top-left', duration: 160 }}
         radius="lg" shadow="lg">
         <Combobox.Target>
-          <TextInput ref={inputRef} aria-label="Tìm trợ lý theo họ tên hoặc tài khoản" placeholder="Họ tên hoặc tài khoản" autoComplete="off" value={query}
+          <TextInput ref={inputRef} aria-label="Tìm trợ lý theo họ tên, mã cán bộ hoặc tài khoản" placeholder="Họ tên hoặc mã cán bộ" autoComplete="off" value={query}
             leftSection={<Icon name="search" />} rightSectionWidth={64}
             rightSection={<kbd className="hidden rounded-md border border-line px-1.5 font-sans text-[12px] whitespace-nowrap text-muted md:inline">Ctrl K</kbd>}
             onChange={e => { setQuery(e.currentTarget.value); combobox.openDropdown() }}
@@ -121,14 +119,15 @@ function MoreMenu({ buttonRef }) {
           {current ? current.label : 'Thêm'}<Icon name="down" className={cx('size-4 transition-transform duration-150', open && 'rotate-180')} />
         </button>
       </Popover.Target>
-      <Popover.Dropdown className="w-64 p-1.5">
+      <Popover.Dropdown className="w-56 p-1.5">
         <ul id={listId} className="m-0 list-none p-0">
           {items.map(m => (
             <li key={m.id}>
               <a href={`#/${m.id}`} aria-current={tab === m.id ? 'page' : undefined} onClick={e => { e.preventDefault(); setOpen(false); changeTab(m.id) }}
                 className={cx('flex items-center gap-3 rounded-inner px-3 py-2.5 text-[15px] font-medium transition-colors duration-150', tab === m.id ? 'bg-active text-accent' : 'hover:bg-hover')}>
-                <span aria-hidden="true" className={cx('grid size-9 place-items-center rounded-full', tab === m.id ? 'bg-surface text-accent' : 'bg-hover')}><Icon name={m.icon} /></span>{m.label}
-                {tab === m.id && <Icon name="check" className="ml-auto text-accent" />}
+                <span aria-hidden="true" className={cx('grid size-9 flex-none place-items-center rounded-full', tab === m.id ? 'bg-surface text-accent' : 'bg-hover')}><Icon name={m.icon} /></span>
+                <span className="min-w-0 flex-1">{m.label}</span>
+                {tab === m.id && <Icon name="check" className="flex-none text-accent" />}
               </a>
             </li>
           ))}
@@ -240,7 +239,7 @@ export function Topbar({ searchRef }) {
 
 /* ---------- Tiêu đề trang ---------- */
 
-/** Trang danh sách trùng tên mục điều hướng: không lặp tiêu đề lớn, chỉ giữ h1 cho trình đọc màn hình. */
+/** Trang danh sách trùng tên mục điều hướng: không lặp tiêu đề lớn, h1 chỉ cho trình đọc màn hình. */
 export const SrTitle = ({ title }) => <h1 className="sr-only">{title}</h1>
 
 /**
@@ -278,17 +277,16 @@ export function Freshness() {
   )
 }
 
-/** Khung Giám sát: tiêu đề + 3 tab trong trang (Bộ nhớ dài hạn đã gộp vào Danh sách trợ lý, 07/12/2026). Bộ lọc chung của Agent/Bộ nhớ đứng yên, chỉ bảng trượt. */
+/** Khung Giám sát: Tổng quan, Danh sách trợ lý (gộp với tab Trợ lý cũ, 08/12/2026), Hoạt động. */
 export function MonitorLayout({ children }) {
   const { tab, changeTab } = useApp()
-  const toolbar = tab === 'agents' ? <ListToolbar sortOptions={['attention', 'name', 'usage']} defaultSort="attention" /> : null
   return (
     <>
       <h1 className="sr-only">Giám sát trợ lý</h1>
-      <Tabs label="Giám sát" value={tab} onChange={id => changeTab(id)} panelTop={toolbar} asideInline
+      <Tabs label="Giám sát" value={tab} onChange={id => changeTab(id)} asideInline
         aside={<div className="flex items-center gap-1 text-[14px] text-muted"><Freshness /></div>} tabs={[
         { id: 'overview', label: 'Tổng quan' },
-        { id: 'agents', label: 'Danh sách trợ lý' },
+        { id: 'assistants', label: 'Danh sách trợ lý' },
         { id: 'activity', label: 'Hoạt động' },
       ]}>{children}</Tabs>
     </>

@@ -60,7 +60,7 @@ export default function Mcp() {
         />
       </Card>
       <Card aria-labelledby="mcp-events-title">
-        <CardHeader id="mcp-events-title" title="Sự kiện gần đây" meta="Mất kết nối, tool mới, gọi lỗi và hồi phục trong 24 giờ" />
+        <CardHeader id="mcp-events-title" title="Sự kiện gần đây" />
         <ul className="m-0 list-none px-6 pb-4">
           {MCP_EVENTS.map((ev, i) => {
             const m = MCP_CATALOG.find(x => x.id === ev.mcp)

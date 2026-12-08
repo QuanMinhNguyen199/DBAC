@@ -1,11 +1,9 @@
 import { Tooltip } from '@mantine/core'
 import { useApp, runningEventFor } from '../store.jsx'
 import { TENANT } from '../tenant.js'
-import { BOT_STATUS, MEMORY_LEVELS, agentText, assistantName, byName, cx, formatGib, includesText, memoryLevelOf, staffSub, staffTitle, usedGib } from '../lib.js'
-import { DataTable, IdentityCell, MobileRow } from '../components/DataTable.jsx'
-import { BotStatus, Button, Card, CardHeader, CopyButton, EmptyNote, Icon, IconButton, InlineError, MemoryLevel, MemoryMeter, Mono, SearchInput, Segments, Select, StatusText } from '../components/ui.jsx'
+import { BOT_STATUS, assistantName, byName, includesText } from '../lib.js'
+import { BotStatus, Button, Card, CardHeader, CopyButton, EmptyNote, Icon, IconButton, InlineError, Mono, SearchInput, Select } from '../components/ui.jsx'
 
-const PAGE_SIZE = 25
 /**
  * Thứ tự “Cần xử lý trước”: không hoạt động (biết lúc ngừng) → đang khởi động → chưa có số liệu → hoạt động → đã tắt.
  * Theo doc/07-12 mục 6: dòng “hơn 7 ngày” và “Chưa có Agent” luôn nằm cuối.
@@ -23,7 +21,7 @@ export const SORTS = {
   usage: { label: 'Bộ nhớ dùng nhiều trước', fn: (a, b) => (b.memory ?? -1) - (a.memory ?? -1) || byName(a, b) },
 }
 
-/* ---------- Phần dùng chung (cũng dùng ở danh sách Trợ lý T01) ---------- */
+/* ---------- Phần dùng chung của danh sách Trợ lý (T01) ---------- */
 
 export function useFilteredBots(list) {
   const { bots, q, agent, version, unit } = useApp()
@@ -44,7 +42,7 @@ export function ListToolbar({ sortOptions, defaultSort, children, hideUnit }) {
   const units = [...new Set(bots.map(b => b.staff?.unit).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'vi'))
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <SearchInput label="Lọc danh sách theo họ tên hoặc tài khoản" placeholder="Họ tên hoặc tài khoản" value={q} onChange={e => setFilter('q', e.target.value)} className="w-full sm:w-72" />
+      <SearchInput label="Lọc danh sách theo họ tên, mã cán bộ hoặc tài khoản" placeholder="Họ tên hoặc mã cán bộ" value={q} onChange={e => setFilter('q', e.target.value)} className="w-full sm:w-72" />
       {!hideUnit && units.length > 1 && (
         <Select label="Đơn vị" value={unit} onChange={e => setFilter('unit', e.target.value)} className="min-w-[10rem] flex-1 sm:flex-none">
           <option value="">Mọi đơn vị</option>
@@ -88,7 +86,7 @@ export function NoBots() {
   )
 }
 
-function SourceErrors({ memoryOnly }) {
+export function SourceErrors({ memoryOnly }) {
   const { sources, snapshot, retrySource } = useApp()
   if (sources.metrics !== 'ok' && !memoryOnly) {
     return <InlineError title="Chưa cập nhật được trạng thái và bộ nhớ. Danh sách trợ lý vẫn hiển thị." detail={`Lần đo thành công gần nhất lúc ${snapshot}. Các ô chưa xác định hiển thị “—”.`} onRetry={retrySource} />
@@ -120,7 +118,7 @@ export function AgentVersion({ bot }) {
   )
 }
 
-/* ---------- Tab Agent của Giám sát (D02) ---------- */
+/* ---------- Ô dùng trong danh sách Trợ lý ---------- */
 
 export function NeededAction({ bot }) {
   const { events, can, openPanel } = useApp()
@@ -163,66 +161,8 @@ export function StatusCell({ bot, plain }) {
   )
 }
 
-export function AgentsScreen() {
-  const { bots, status, sort, page, setFilter, openPanel, loading, staffNoAgent } = useApp()
-  const base = useFilteredBots()
-  const noAgentRows = useFilteredBots(staffNoAgent)
-  const rows = base.filter(b => !status || (status === 'high' ? b.memory >= 80 : b.status === status)).sort(SORTS[sort || 'attention'].fn)
-  return (
-    <>
-      <ChipRow shown={status === 'noagent' ? noAgentRows.length : rows.length} total={status === 'noagent' ? staffNoAgent.length : bots.length} unit={status === 'noagent' ? 'cán bộ' : 'trợ lý'}>
-        <Segments label="Lọc theo trạng thái" value={status} onChange={v => setFilter('status', v)}
-          options={[{ value: '', label: 'Tất cả' }, ...['inactive', 'active', 'starting', 'off', 'unknown'].filter(s => s === 'inactive' || s === 'active' || bots.some(b => b.status === s)).map(s => ({ value: s, label: BOT_STATUS[s] })), { value: 'high', label: 'Bộ nhớ từ 80%' }, ...(staffNoAgent.length ? [{ value: 'noagent', label: BOT_STATUS.noagent }] : [])]} />
-      </ChipRow>
-      {status === 'noagent' ? <NoAgentTable rows={noAgentRows} /> : <>
-      <SourceErrors />
-      <Card className="p-2">
-        <DataTable
-          label="Danh sách trạng thái Agent" loading={loading} rows={rows} rowKey={b => b.key}
-          page={Number(page) || 1} pageSize={PAGE_SIZE} onPage={n => setFilter('page', String(n))} unit="trợ lý"
-          empty={bots.length ? <NoMatch /> : <NoBots />}
-          columns={[
-            { key: 'who', header: 'Trợ lý', className: 'w-[22%] max-w-0', cell: b => <IdentityCell title={staffTitle(b)} sub={staffSub(b)} onOpen={() => openPanel('bot', b.key)} /> },
-            { key: 'unit', header: 'Đơn vị · phòng ban', className: 'max-w-[220px]', cell: b => <UnitCell bot={b} /> },
-            { key: 'status', header: 'Trạng thái', cell: b => <StatusCell bot={b} /> },
-            { key: 'memory', header: 'Bộ nhớ dài hạn', num: true, cell: b => <MemoryMeter memory={b.memory} /> },
-            { key: 'agent', header: 'Agent', cell: b => <AgentVersion bot={b} /> },
-            { key: 'onboard', header: 'Ngày Onboard', className: 'whitespace-nowrap', cell: b => <OnboardCell bot={b} /> },
-            { key: 'action', header: <span className="sr-only">Việc cần làm</span>, num: true, cell: b => <NeededAction bot={b} /> },
-          ]}
-          mobile={b => (
-            <MobileRow onOpen={() => openPanel('bot', b.key)} title={staffTitle(b)} aside={<BotStatus status={b.status} />}
-              meta={`${staffSub(b)} · ${b.staff?.unit ?? 'Dùng chung'} · ${b.memory === null ? 'Bộ nhớ —' : `Bộ nhớ ${b.memory}%`} · ${agentText(b)}${b.staff?.onboardedAt ? ` · Onboard ${b.staff.onboardedAt}` : ''}`} />
-          )}
-        />
-      </Card>
-      </>}
-      <OrphanAgents />
-    </>
-  )
-}
-
-/** Cán bộ có hồ sơ nhưng chưa có Agent: không phải trợ lý, nên tách bảng riêng và có lối Onboard. */
-function NoAgentTable({ rows }) {
-  const { can, changeTab } = useApp()
-  return (
-    <Card className="p-2">
-      <DataTable label="Cán bộ chưa có Agent" rows={rows} rowKey={r => r.key} unit="cán bộ"
-        empty={<NoMatch />}
-        columns={[
-          { key: 'who', header: 'Cán bộ', className: 'w-[30%] max-w-0', cell: r => <IdentityCell title={r.staff.fullName} sub={`${r.staff.staffId} · ${r.account}`} /> },
-          { key: 'unit', header: 'Đơn vị · phòng ban', cell: r => <UnitCell bot={r} /> },
-          { key: 'note', header: 'Ghi chú', cell: r => <span className="text-[14px] text-muted">{r.note}</span> },
-          { key: 'act', header: <span className="sr-only">Thao tác</span>, num: true, cell: () => can.act ? <Button size="sm" onClick={() => changeTab('onboard')}><Icon name="plus" />Onboard</Button> : null },
-        ]}
-        mobile={r => <MobileRow title={r.staff.fullName} aside={<BotStatus status="noagent" />} meta={`${r.staff.staffId} · ${r.staff.unit} · ${r.note}`} onOpen={() => can.act && changeTab('onboard')} />}
-      />
-    </Card>
-  )
-}
-
 /** Agent chạy trong namespace nhưng không gắn trợ lý nào trong DB AOC. Báo DevOps chỉ chuẩn bị nội dung để sao chép. */
-function OrphanAgents() {
+export function OrphanAgents() {
   const { orphanAgents } = useApp()
   if (!orphanAgents.length) return null
   const text = `Agent không gắn trợ lý nào trong AOC (namespace ${TENANT.namespace}):\n${orphanAgents.map(a => `- ${a.name}: ${BOT_STATUS[a.status]} ${a.since}`).join('\n')}\nNhờ DevOps kiểm tra và gỡ nếu không còn dùng.`
@@ -240,62 +180,5 @@ function OrphanAgents() {
         ))}
       </ul>
     </Card>
-  )
-}
-
-/* ---------- Tab Bộ nhớ dài hạn (D03) ---------- */
-
-const LEVEL_CHIPS = ['critical', 'band', 'normal', 'unknown']
-
-/**
- * Cán bộ có dùng được bộ nhớ dài hạn không: tách khỏi mức dung lượng.
- * Agent ngừng thì cán bộ chưa dùng được dù bộ nhớ vẫn còn trên đĩa.
- */
-export function usability(b) {
-  if (b.status === 'inactive') return ['neg', 'alert', 'Cán bộ chưa dùng được', b.downSince ? `Agent ngừng từ ${b.downSince}, bộ nhớ vẫn còn` : 'Agent ngừng, bộ nhớ vẫn còn']
-  if (b.status === 'off') return ['quiet', 'power', 'Đã tắt', 'Bộ nhớ giữ theo quy định lưu trữ']
-  if (b.status === 'unknown') return ['quiet', 'help', 'Chưa rõ', 'Chưa có số liệu trạng thái Agent']
-  if (b.memory !== null && b.memory >= 90) return ['warn', 'alert', 'Sắp đầy', 'Báo DevOps tăng dung lượng']
-  return ['quiet', 'check', 'Dùng được', null]
-}
-function Usability({ bot }) {
-  const [tone, icon, label, note] = usability(bot)
-  return <span className="flex flex-col items-start gap-0.5"><StatusText tone={tone} icon={icon}>{label}</StatusText>{note && <span className="text-[14px] text-muted">{note}</span>}</span>
-}
-
-export function MemoryScreen() {
-  const { bots, status, sort, page, setFilter, openPanel, loading } = useApp()
-  const base = useFilteredBots()
-  const level = MEMORY_LEVELS[status]
-  const rows = base.filter(b => status === 'unusable' ? b.status === 'inactive' : !level || level.test(b.memory)).sort(SORTS[sort || 'usage'].fn)
-  const usage = b => b.memory === null ? '—' : `${formatGib(usedGib(b))} / ${formatGib(b.capacityGib)} GiB`
-  return (
-    <>
-      <ChipRow shown={rows.length} total={bots.length}>
-        <Segments label="Lọc theo mức sử dụng" value={status} onChange={v => setFilter('status', v)}
-          options={[{ value: '', label: 'Tất cả' }, ...(status === 'high' ? [{ value: 'high', label: MEMORY_LEVELS.high.label }] : []), ...LEVEL_CHIPS.map(k => ({ value: k, label: MEMORY_LEVELS[k].label })), { value: 'unusable', label: 'Cán bộ chưa dùng được' }]} />
-      </ChipRow>
-      <SourceErrors memoryOnly />
-      <Card className="p-2">
-        <DataTable
-          label="Danh sách bộ nhớ dài hạn" loading={loading} rows={rows} rowKey={b => b.key}
-          page={Number(page) || 1} pageSize={PAGE_SIZE} onPage={n => setFilter('page', String(n))} unit="trợ lý"
-          empty={bots.length ? <NoMatch /> : <NoBots />}
-          columns={[
-            { key: 'who', header: 'Trợ lý', className: 'w-[26%] max-w-0', cell: b => <IdentityCell mono title={assistantName(b)} sub={b.staff ? `${b.account} · ${b.staff.unit}` : b.account} onOpen={() => openPanel('bot', b.key)} /> },
-            { key: 'used', header: 'Đã dùng / Tổng', num: true, cell: b => <span className={cx('whitespace-nowrap', b.memory === null && 'text-muted')}>{usage(b)}</span> },
-            { key: 'ratio', header: 'Tỷ lệ', num: true, cell: b => <MemoryMeter memory={b.memory} /> },
-            { key: 'level', header: 'Mức sử dụng', cell: b => <MemoryLevel memory={b.memory} /> },
-            { key: 'use', header: 'Với cán bộ', className: 'min-w-[200px]', cell: b => <Usability bot={b} /> },
-            { key: 'since', header: 'Ngày Onboard', cell: b => b.staff?.onboardedAt ? <span className="block leading-5 tabular-nums"><span className="block">{b.staff.onboardedAt}</span><span className="block text-[14px] text-muted">{b.staff.onboardedDays} ngày trước</span></span> : <span className="text-muted">—</span> },
-          ]}
-          mobile={b => (
-            <MobileRow onOpen={() => openPanel('bot', b.key)} title={assistantName(b)}
-              aside={b.status === 'inactive' ? <Usability bot={b} /> : memoryLevelOf(b.memory) === 'normal' ? <span className="text-[14px] tabular-nums">{b.memory}%</span> : <MemoryLevel memory={b.memory} />}
-              meta={`${usage(b)}${b.memory !== null ? ` · ${b.memory}%` : ''} · ${b.staff?.unit ?? 'Dùng chung'}`} />
-          )}
-        />
-      </Card>
-    </>
   )
 }

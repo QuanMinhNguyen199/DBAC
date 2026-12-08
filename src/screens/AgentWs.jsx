@@ -38,6 +38,9 @@ export function AgentList() {
   const breakdown = a => {
     const used = botsUsing(bots, a.code)
     if (!used.length) return 'Chưa có trợ lý dùng'
+    const versions = new Set(used.map(b => b.version))
+    // Chỉ một phiên bản thì số tổng đã đủ; tách theo phiên bản khi trợ lý đang chạy nhiều phiên bản khác nhau.
+    if (versions.size < 2) return null
     return [...new Set(used.map(b => b.version))].map(v => `${v}: ${used.filter(b => b.version === v).length}`).join(' · ')
   }
   return (
@@ -61,16 +64,13 @@ export function AgentList() {
             { key: 'used', header: 'Trợ lý sử dụng', cell: a => (
               <button type="button" onClick={() => changeTab('assistants', { agent: a.code })} className="text-left hover:underline underline-offset-4">
                 <span className="font-medium tabular-nums">{botsUsing(bots, a.code).length}</span>
-                <span className="block text-[14px] text-muted">{breakdown(a)}</span>
+                {breakdown(a) && <span className="block text-[14px] text-muted">{breakdown(a)}</span>}
               </button>
             ) },
-            { key: 'build', header: 'Build gần nhất', cell: a => a.versions[0] ? <span className="flex flex-col"><BuildState state={a.versions[0].state} /><span className="text-[14px] text-muted">{versionLabel(a.versions[0])} · {a.versions[0].at}</span></span> : <span className="text-muted">Chưa build</span> },
+            { key: 'build', header: 'Build gần nhất', cell: a => a.versions[0] ? <span className="flex flex-col"><BuildState state={a.versions[0].state} />{a.versions[0] !== latestReady(a) && <span className="text-[14px] text-muted">{versionLabel(a.versions[0])} · {a.versions[0].at}</span>}</span> : <span className="text-muted">Chưa build</span> },
             { key: 'updated', header: 'Cập nhật', className: 'whitespace-nowrap', cell: a => <span className="text-muted">{a.updatedAt}</span> },
             { key: 'act', header: <span className="sr-only">Thao tác</span>, num: true, cell: a => (
-              <span className="inline-flex gap-1">
-                {can.admin && <IconButton size="sm" tone="ghost" icon="copy" label={`Nhân bản ${a.name}`} onClick={() => changeTab('agent', { id: 'new', agent: a.code })} />}
-                <IconButton size="sm" icon="chevron" label={`Xem ${a.name}`} onClick={() => changeTab('agent', { id: a.code })} />
-              </span>
+              <IconButton size="sm" icon="chevron" label={`Xem ${a.name}`} onClick={() => changeTab('agent', { id: a.code })} />
             ) },
           ]}
           mobile={a => <MobileRow onOpen={() => changeTab('agent', { id: a.code })} title={a.name} aside={a.versions[0] ? <BuildState state={a.versions[0].state} /> : null}
@@ -115,7 +115,7 @@ export function AgentCreate() {
   }
   const bind = key => ({ id: `f-${key}`, value: form[key], 'aria-invalid': !!errors[key], 'aria-describedby': errors[key] ? `f-${key}-error` : `f-${key}-hint`, onChange: e => setForm(f => ({ ...f, [key]: e.target.value })) })
 
-  if (!can.admin) return <PermissionNote title="Tạo Agent" text="Chỉ quản trị viên được tạo, nhân bản, sửa và build Agent (AGENT phần 5)." />
+  if (!can.admin) return <PermissionNote title="Tạo Agent" text="Chỉ quản trị viên được tạo, nhân bản, sửa và build Agent. Liên hệ quản trị viên AOC của đơn vị nếu cần thay đổi." />
   return (
     <>
       <PageTitle title="Tạo Agent" back={{ label: 'Về danh sách Agent', onClick: () => changeTab('agent') }} />
@@ -178,7 +178,7 @@ export function PermissionNote({ title, text }) {
 /* ---------- A03 + A05. Chi tiết Agent, phiên bản, build ---------- */
 
 export function AgentDetail() {
-  const { agents, bots, id, sub, setSub, changeTab, can, version, setFilter, sources, updateBase, account } = useApp()
+  const { agents, bots, id, sub, setSub, changeTab, can, version, setFilter, sources, openPanel } = useApp()
   const agent = agentOf(agents, id)
   if (!agent) return <EmptyAgent />
   const ready = readyVersions(agent)
@@ -198,7 +198,7 @@ export function AgentDetail() {
       {agent.base !== BASE_LATEST && (
         <Card className="flex flex-wrap items-center justify-between gap-3 px-6 py-4">
           <p className="m-0 min-w-0 text-[15px]"><Icon name="info" className="mr-2 inline size-5 align-[-4px] text-muted" />Có base image mới <Mono>{BASE_LATEST}</Mono> (đang dùng <Mono>{agent.base}</Mono>)</p>
-          {can.admin && <Button size="sm" onClick={() => { updateBase(agent.code, account); setSub('builds') }}>Cập nhật base image &amp; build</Button>}
+          {can.admin && <Button size="sm" onClick={() => openPanel('base', agent.code)}>Cập nhật base image &amp; build…</Button>}
         </Card>
       )}
       <Tabs label="Phần của Agent" value={tab} onChange={setSub}
@@ -362,7 +362,7 @@ function AgentAssistants({ agent }) {
           <option value="">Mọi phiên bản</option>
           {readyVersions(agent).map(v => <option key={v.name} value={v.name}>{v.name}</option>)}
         </Select>
-        <Button size="sm" onClick={() => changeTab('assistants', { agent: agent.code, version: ver })}>Mở trong danh sách Trợ lý<Icon name="arrow" /></Button>
+        <Button size="sm" onClick={() => changeTab('assistants', { agent: agent.code, version: ver })}>Mở trong Danh sách trợ lý<Icon name="arrow" /></Button>
       </div>
       <DataTable label="Trợ lý sử dụng Agent" rows={rows} rowKey={b => b.key}
         empty={<EmptyNote>Chưa có trợ lý dùng {ver ? `phiên bản ${ver}` : 'Agent này'}. Đây là trạng thái bình thường của bản vừa build.</EmptyNote>}
@@ -482,7 +482,7 @@ export function AgentEditor() {
   }, [dirty, setLeaveGuard])
 
   if (!agent) return <EmptyAgent />
-  if (!can.admin) return <PermissionNote title={`Sửa ${agent.name}`} text="Chỉ quản trị viên được sửa và build Agent (AGENT phần 5)." />
+  if (!can.admin) return <PermissionNote title={`Sửa ${agent.name}`} text="Chỉ quản trị viên được sửa và build Agent. Liên hệ quản trị viên AOC của đơn vị nếu cần thay đổi." />
 
   const update = fn => { const next = fn(structuredClone(draft)); setDraft(next); setJsonText(toJson(next)) }
   const onJson = text => { setJsonText(text); if (!jsonError(text)) setDraft(fromJson(text, draft)) }

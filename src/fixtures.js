@@ -162,7 +162,7 @@ export const STAFF_DIRECTORY = [
   ['Lê Thu Hà', 'lthha', 'a360'], ['Nguyễn Văn Khải', 'nvkhai', 'ai'], ['Trần Thị Mỹ', 'ttmy', 'a4'], ['Phạm Đức Thắng', 'pdthang', 'hkd'], ['Ngô Đức Long', 'ndlong', 'test'],
 ].map(([name, user, tenant]) => ({ name, account: `${user}.${accountSuffix(tenant)}`, tenant }))
 
-/* ---------- Tình trạng khóa (K01) và trí nhớ (R01): sinh xác định theo trợ lý ---------- */
+/* ---------- Tình trạng khóa (K01): sinh xác định theo trợ lý ---------- */
 
 /** Có / Thiếu / Không áp dụng / Không kiểm được. Có khóa chỉ là có mặt, chưa xác minh xác thực. */
 export function keyStatus(bot, envName, requiredEnv) {
@@ -173,21 +173,6 @@ export function keyStatus(bot, envName, requiredEnv) {
   return (n * 7 + envName.length) % 9 === 0 || (n === 3 && envName === 'HANOIWORK_TOKEN') ? 'missing' : 'have'
 }
 
-const MB = 1024 * 1024
-/** Bộ file trí nhớ ban đầu của một trợ lý: chỉ MEMORY.md và memory/** (AGENT phần 10). */
-export function initialMemory(bot) {
-  const files = {
-    'MEMORY.md': `# Ghi nhớ về cán bộ ${bot.account}\n\n- Thường soạn công văn gửi Sở, ký tên theo hồ sơ cán bộ.\n- Ưu tiên trả lời ngắn, có căn cứ.\n- Không gửi văn bản khi chưa được xác nhận.\n`,
-    'memory/2026-11-28.md': '# 28/11\n\n- Hỏi về mẫu tờ trình xin kinh phí.\n- Đã gửi mẫu số 02.\n',
-    'memory/2026-12-01.md': '# 01/12\n\n- Cần tra cứu nghị định về phân cấp ngân sách.\n',
-  }
-  const out = {}
-  for (const [path, content] of Object.entries(files)) out[path] = { content, hash: hashOf(content), at: path === 'MEMORY.md' ? '01/12 17:05' : '01/12 09:20', size: content.length }
-  if (bot.key === 'b5') out['memory/lich-su-ho-tro.md'] = { content: '', hash: 'f00dbabe', at: '30/11 10:00', size: Math.round(1.3 * MB), tooLarge: true }
-  out['MEMORY.md'].snapshots = [{ at: '29/11 14:10', content: `# Ghi nhớ về cán bộ ${bot.account}\n\n- Thường soạn công văn gửi Sở.\n` }]
-  return out
-}
-export const MEMORY_LIMIT = MB
 export function hashOf(text) {
   let h = 0
   for (let i = 0; i < text.length; i++) h = (h * 31 + text.charCodeAt(i)) | 0

@@ -4,7 +4,6 @@ import { Login, MonitorLayout, Notifications, Toast, Topbar } from './components
 import Panel from './components/Panel.jsx'
 import Overview from './screens/Overview.jsx'
 import ActivityScreen from './screens/Activity.jsx'
-import { AgentsScreen, MemoryScreen } from './screens/Agents.jsx'
 import { AgentCreate, AgentDetail, AgentEditor, AgentList } from './screens/AgentWs.jsx'
 import { AssistantDetail, AssistantList, Onboard } from './screens/AssistantWs.jsx'
 import Upgrade from './screens/Upgrade.jsx'
@@ -15,11 +14,11 @@ import Hkd from './screens/Hkd.jsx'
 import Plane from './screens/Plane.jsx'
 import Provision from './screens/Provision.jsx'
 
-const MONITOR = { overview: Overview, agents: AgentsScreen, memory: MemoryScreen, activity: ActivityScreen }
+const MONITOR = { overview: Overview, assistants: AssistantList, activity: ActivityScreen }
 
 function routeScreen(tab, id, sub) {
   if (tab === 'agent') return id === 'new' ? AgentCreate : !id ? AgentList : sub === 'edit' ? AgentEditor : AgentDetail
-  return { assistants: AssistantList, assistant: AssistantDetail, onboard: Onboard, upgrade: Upgrade, playground: Playground, mcp: Mcp, keys: Keys, plane: Plane, provision: Provision, hkd: Hkd }[tab]
+  return { assistant: AssistantDetail, onboard: Onboard, upgrade: Upgrade, playground: Playground, mcp: Mcp, keys: Keys, plane: Plane, provision: Provision, hkd: Hkd }[tab]
 }
 
 function Layout() {
