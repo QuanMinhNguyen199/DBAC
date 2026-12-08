@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useApp } from '../store.jsx'
 import { HKD_PODS } from '../fixtures.js'
 import { SrTitle } from '../components/Shell.jsx'
-import { DataTable, IdentityCell, MobileRow } from '../components/DataTable.jsx'
+import { DataTable, IdentityCell, MobileRow, usePaging } from '../components/DataTable.jsx'
 import { Button, Card, Icon, KeyValues, Meter, Mono, Segments, StatusText } from '../components/ui.jsx'
 
 /* ======================================================================
@@ -13,6 +13,7 @@ import { Button, Card, Icon, KeyValues, Meter, Mono, Segments, StatusText } from
 export default function Hkd() {
   const { mode, setFilter, slots, can, upgradePod, account, openPanel, events } = useApp()
   const view = mode || 'pods'
+  const paging = usePaging('hkd-slots')
   const [confirm, setConfirm] = useState(null)
   const pods = HKD_PODS.map(p => ({ ...p, used: slots.filter(s => s.pod === p.name).length, online: slots.filter(s => s.pod === p.name && s.online).length }))
   const podRunning = name => events.find(e => e.status === 'pending' && e.target === `Pod ${name}`)
@@ -51,9 +52,9 @@ export default function Hkd() {
         </div>
       ) : (
         <Card className="p-2">
-          <DataTable label="Sổ chỗ HKD" rows={slots} rowKey={s => s.key}
+          <DataTable label="Sổ chỗ HKD" rows={slots} rowKey={s => s.key} {...paging} unit="hộ"
             columns={[
-              { key: 'who', header: 'Hộ', className: 'max-w-0 w-[34%]', cell: s => <IdentityCell title={s.name} sub={`Mã ${s.id}`} onOpen={() => openPanel('household', s.key)} /> },
+              { key: 'who', header: 'Hộ', className: 'min-w-[200px] max-w-0 w-[34%]', cell: s => <IdentityCell title={s.name} sub={`Mã ${s.id}`} onOpen={() => openPanel('household', s.key)} /> },
               { key: 'pod', header: 'Pod · chỗ', cell: s => <span><Mono>{s.pod}</Mono> · {s.slot}</span> },
               { key: 'login', header: 'Đăng nhập gần nhất', cell: s => s.lastLogin },
               { key: 'online', header: 'Online', cell: s => s.online ? <StatusText icon="users">Đang online</StatusText> : <span className="text-muted">Không</span> },

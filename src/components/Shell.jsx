@@ -5,7 +5,7 @@ import { ONBOARD_STEPS } from '../data.js'
 import { LOGIN_ACCOUNTS, TENANT } from '../tenant.js'
 import { TenantLogo } from './TenantLogo.jsx'
 import { LogoMark, LogoWord } from './Logo.jsx'
-import { MONITOR_ROUTES, SCENARIOS, useApp } from '../store.jsx'
+import { MONITOR_ROUTES, NOTIFY_ACTIONS, SCENARIOS, useApp } from '../store.jsx'
 import { BotStatus, Button, Icon, IconButton, RESULT_ICON, SLIDE_MS, Select, Tabs, useKeepInView } from './ui.jsx'
 
 /* Workspace chính trên thanh trên; các workspace phụ nằm trong “Thêm” (quyết định người dùng 04/12/2026). */
@@ -293,28 +293,56 @@ export function MonitorLayout({ children }) {
   )
 }
 
+/** Toast nằm trên panel (z cao hơn Drawer); panel mở trên màn rộng thì canh giữa phần còn lại bên trái panel. */
 export function Toast() {
-  const { message } = useApp()
+  const { message, messageQuiet, drawer } = useApp()
+  // Giữ chữ của toast vừa hết giờ để chạy hiệu ứng mờ dần, xong mới gỡ.
+  const [shown, setShown] = useState(null)
+  useEffect(() => {
+    if (message && !messageQuiet) setShown({ text: message, leaving: false })
+    else setShown(s => s && { ...s, leaving: true })
+  }, [message, messageQuiet])
   return (
-    <div role="status" aria-live="polite" className="pointer-events-none fixed inset-x-0 bottom-6 z-50 flex justify-center px-4">
-      {message && <p key={message} className="motion-toast theme-dark m-0 max-w-[560px] rounded-[20px] bg-ground px-5 py-3 text-[15px] text-ink shadow-[0_16px_40px_-12px_rgb(6_13_32/0.35)]">{message}</p>}
+    <div role="status" aria-live="polite" data-beside={drawer ? '' : undefined} className="toast-zone pointer-events-none fixed inset-x-0 bottom-6 z-[400] flex justify-center px-4">
+      {message && messageQuiet && <p className="sr-only">{message}</p>}
+      {shown && <p key={shown.text} onAnimationEnd={() => shown.leaving && setShown(null)} className={cx(shown.leaving ? 'motion-toast-out' : 'motion-toast', 'theme-dark m-0 max-w-[560px] rounded-[20px] bg-ground px-5 py-3 text-[15px] text-ink shadow-[0_16px_40px_-12px_rgb(6_13_32/0.35)]')}>{shown.text}</p>}
     </div>
   )
 }
 
 /* ---------- Thông báo tiến trình (mọi trang): Onboard / Repair / Reset / Upgrade ---------- */
 
+/** Thời gian hiện trước khi tự ẩn. Lỗi giữ lâu hơn để kịp đọc. Rê chuột hoặc focus vào vùng thông báo thì tạm dừng. */
+const NOTICE_MS = { pending: 4000, success: 3500, failed: 7000, stopped: 7000 }
+const NOTICE_OUT_MS = 180 // khớp .motion-notice[data-leaving] trong index.css
+const NOTICE_MAX = 3
+
 /**
- * Một vùng thông báo cố định ở góc trên bên phải (popover="manual": nằm ở lớp trên cùng, không tự đóng khi bấm ra ngoài).
- * Đang chạy và thất bại giữ tới khi người dùng đóng; thành công tự đóng sau 8 giây trừ khi focus đang ở trong thông báo.
- * Nội dung luôn xem lại được trong tab Hoạt động.
+ * Vùng thông báo góc trên bên phải (popover="manual": lớp trên cùng). Tối đa 3 thông báo mới nhất, mỗi cái tự ẩn
+ * sau vài giây; khi thao tác có kết quả, store hiện lại thông báo với kết quả đó. Nội dung luôn xem lại được ở Hoạt động.
+ * Panel đang mở: bỏ thông báo của chính thao tác panel đang hiện (panel đã báo); thông báo khác dời sang trái panel, màn hẹp thì tạm ẩn.
  */
 export function Notifications() {
-  const { notices, events, bots, dismissNotice, openPanel } = useApp()
+  const { notices, events, bots, dismissNotice, openPanel, drawer } = useApp()
   const ref = useRef(null)
+  const timers = useRef({})
+  const [leaving, setLeaving] = useState([])
+  /** Mờ dần rồi mới bỏ khỏi danh sách. */
+  const leave = id => {
+    setLeaving(l => l.includes(id) ? l : [...l, id])
+    setTimeout(() => { dismissNotice(id); setLeaving(l => l.filter(x => x !== id)) }, NOTICE_OUT_MS)
+  }
   const [live, setLive] = useState('')
   const last = useRef({})
-  const list = notices.map(id => events.find(e => e.id === id)).filter(Boolean)
+  const shown = drawer?.[drawer.length - 1]
+  const list = notices.map(id => events.find(e => e.id === id))
+    .filter(e => e && NOTIFY_ACTIONS.includes(e.action) && !(shown?.type === 'event' && shown.id === e.id))
+    .slice(0, NOTICE_MAX)
+
+  // Panel đang hiện chi tiết (kèm xác nhận “Đã gửi”) của thao tác nào thì bỏ hẳn thông báo của thao tác đó,
+  // để đóng panel xong không hiện lại cùng nội dung. Khi thao tác có kết quả mới, store hiện lại thông báo với kết quả đó.
+  const shownEvent = shown?.type === 'event' ? shown.id : null
+  useEffect(() => { if (shownEvent && notices.includes(shownEvent)) dismissNotice(shownEvent) }, [shownEvent, notices]) // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     const el = ref.current
@@ -324,50 +352,59 @@ export function Notifications() {
     if (!list.length && open) el.hidePopover()
   }, [list.length])
 
-  // Báo cho trình đọc màn hình khi kết quả đổi; tự đóng thông báo thành công.
+  // Mỗi thông báo (theo id + trạng thái) có một hẹn giờ riêng; thêm thông báo mới không làm lại giờ của cái cũ.
   const signature = list.map(e => `${e.id}:${e.status}`).join()
   useEffect(() => {
-    const timers = []
+    const keys = new Set(list.map(e => `${e.id}:${e.status}`))
+    for (const [k, t] of Object.entries(timers.current)) if (!keys.has(k)) { clearTimeout(t); delete timers.current[k] }
     for (const e of list) {
+      const k = `${e.id}:${e.status}`
       if (last.current[e.id] && last.current[e.id] !== e.status) setLive(`${e.action} ${e.target}: ${RESULT[e.status]}. ${e.detail}`)
       last.current[e.id] = e.status
-      if (e.status === 'success') timers.push(setTimeout(() => { if (!ref.current?.contains(document.activeElement)) dismissNotice(e.id) }, 8000))
+      if (timers.current[k]) continue
+      const tick = () => {
+        const el = ref.current
+        if (el && (el.matches(':hover') || el.contains(document.activeElement))) { timers.current[k] = setTimeout(tick, 1500); return }
+        delete timers.current[k]
+        leave(e.id)
+      }
+      timers.current[k] = setTimeout(tick, NOTICE_MS[e.status] ?? 6000)
     }
-    return () => timers.forEach(clearTimeout)
   }, [signature]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => () => Object.values(timers.current).forEach(clearTimeout), [])
 
   const close = id => {
     const items = [...(ref.current?.querySelectorAll('[data-notice]') ?? [])]
     const i = items.findIndex(n => n.dataset.notice === id)
     const hadFocus = items[i]?.contains(document.activeElement)
-    dismissNotice(id)
-    if (hadFocus) requestAnimationFrame(() => {
+    leave(id)
+    if (hadFocus) {
+      // Chuyển focus ngay (thẻ đang mờ dần không nhận thao tác nữa).
       const next = (items[i + 1] ?? items[i - 1])?.querySelector('button')
       if (next?.isConnected) next.focus(); else document.getElementById('main')?.focus()
-    })
+    }
   }
 
   return (
     <>
-      <div ref={ref} popover="manual" role="region" aria-label="Thông báo tiến trình" className="notices">
+      <div ref={ref} popover="manual" role="region" aria-label="Thông báo tiến trình" className="notices" data-beside={drawer ? '' : undefined}>
         <ol className="m-0 grid list-none gap-2 p-0">
           {list.map(e => {
             const step = e.step !== undefined && e.status !== 'success' ? ONBOARD_STEPS[e.step] : null
+            const tone = e.status === 'failed' ? 'text-neg' : e.status === 'stopped' ? 'text-warn' : e.status === 'pending' ? 'text-run' : 'text-pos'
             return (
-              <li key={e.id} data-notice={e.id} className={cx('motion-pop grid grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-3 rounded-panel border bg-surface p-4 shadow-[0_16px_40px_-16px_rgb(6_13_32/0.35)]',
+              <li key={e.id} data-notice={e.id} data-leaving={leaving.includes(e.id) ? '' : undefined} className={cx('motion-notice flex items-start gap-3 rounded-inner border bg-surface py-3 pr-2 pl-4 shadow-[0_12px_32px_-14px_rgb(6_13_32/0.32)]',
                 e.status === 'failed' ? 'border-neg-line' : e.status === 'stopped' ? 'border-warn-line' : 'border-line')}>
-                <span aria-hidden="true" className={cx('grid size-8 place-items-center rounded-full', e.status === 'failed' ? 'bg-neg-bg text-neg' : e.status === 'pending' ? 'bg-run-bg text-run' : e.status === 'stopped' ? 'bg-warn-bg text-warn' : 'bg-pos-bg text-pos')}>
-                  <Icon name={RESULT_ICON[e.status]} />
-                </span>
-                <div className="min-w-0">
-                  <p className="m-0 text-[15px] font-medium [overflow-wrap:anywhere]">{e.action} · {eventTarget(e, bots)}</p>
-                  <p className="m-0 text-[14px] text-muted">
-                    <span className={cx(e.status === 'failed' && 'font-medium text-neg', e.status === 'stopped' && 'font-medium text-warn')}>{RESULT[e.status]}</span>
+                <Icon name={RESULT_ICON[e.status]} className={cx('mt-0.5 size-5 flex-none', tone)} />
+                <div className="min-w-0 flex-1">
+                  <p className="m-0 truncate text-[15px] leading-6 font-medium" title={`${e.action} · ${eventTarget(e, bots)}`}>{e.action} · {eventTarget(e, bots)}</p>
+                  <p className="m-0 line-clamp-2 text-[14px] leading-5 text-muted">
+                    <span className={cx('font-medium', tone)}>{RESULT[e.status]}</span>
                     {' · '}{step ? `Bước ${e.step + 1}/${ONBOARD_STEPS.length}: ${step[0]}` : e.status === 'failed' && e.error ? e.error : e.detail}
                   </p>
-                  <Button size="sm" variant="ghost" className="-ml-3 mt-1" onClick={() => openPanel('event', e.id)}>Xem chi tiết</Button>
+                  <button type="button" className="mt-1 rounded-sm text-[14px] leading-5 font-medium text-accent underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus" onClick={() => openPanel('event', e.id)}>Xem chi tiết</button>
                 </div>
-                <IconButton size="sm" tone="ghost" icon="close" label="Đóng thông báo" onClick={() => close(e.id)} />
+                <IconButton size="sm" tone="ghost" icon="close" label="Đóng thông báo" onClick={() => close(e.id)} className="-mt-1" />
               </li>
             )
           })}

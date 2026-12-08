@@ -40,7 +40,7 @@ export const MONITOR_ROUTES = ['overview', 'assistants', 'activity']
 export const ROUTES = [...MONITOR_ROUTES, 'agent', 'assistant', 'onboard', 'upgrade', 'playground', 'mcp', 'keys', 'plane', 'hkd', 'provision']
 const FILTER_KEYS = ['q', 'status', 'agent', 'version', 'action', 'time', 'sort', 'page', 'mode', 'unit', 'hide']
 /** Thao tác có thông báo tiến trình ở góc trên bên phải (mọi trang). */
-const NOTIFY_ACTIONS = ['Onboard', 'Onboard từ AD', 'Repair', 'Reset', 'Upgrade']
+export const NOTIFY_ACTIONS = ['Onboard', 'Onboard từ AD', 'Repair', 'Reset', 'Upgrade']
 const EMPTY_FILTERS = Object.fromEntries(FILTER_KEYS.map(k => [k, '']))
 
 function parseHash(hash) {
@@ -131,6 +131,7 @@ export function AppProvider({ children }) {
   const [selection, setSelection] = useState([]) // tập trợ lý chọn để Upgrade (T01 → T03), không đưa lên URL
   const [activitySeen, setActivitySeen] = useState(initialEvents.length)
   const [message, setMessage] = useState('')
+  const [messageQuiet, setMessageQuiet] = useState(false)
   const [refreshing, setRefreshing] = useState(false)
 
   const historyMode = useRef('replace') // 'push' cho đổi trang và mở panel, còn lại thay thế mục hiện tại
@@ -173,10 +174,12 @@ export function AppProvider({ children }) {
     return () => window.removeEventListener('popstate', onPop)
   }, [])
 
-  const announce = useCallback(text => {
+  /** quiet: chỉ đọc cho trình đọc màn hình, không hiện toast (thao tác đã có thẻ thông báo tiến trình ở góc trên). */
+  const announce = useCallback((text, { quiet = false } = {}) => {
     setMessage(text)
+    setMessageQuiet(quiet)
     clearTimeout(messageTimer.current)
-    messageTimer.current = setTimeout(() => setMessage(''), 5000)
+    messageTimer.current = setTimeout(() => setMessage(''), 3500)
   }, [])
 
   const nextTime = () => `09:${String(clock.current++).padStart(2, '0')}`
@@ -185,7 +188,9 @@ export function AppProvider({ children }) {
     setEvents(list => [{ day: 'today', time: nextTime(), simulated: true, bots: [], ...(TENANT.id in TENANTS && { tenant: TENANT.id }), ...event }, ...list])
     if (NOTIFY_ACTIONS.includes(event.action)) setNotices(n => [event.id, ...n.filter(x => x !== event.id)])
   }
-  const finishEvent = (id, patch) => setEvents(list => list.map(e => e.id === id ? { ...e, endedAt: nextTime(), step: undefined, ...patch } : e))
+  /** Thông báo tự ẩn sau vài giây; khi thao tác có kết quả thì hiện lại để người dùng thấy kết quả (Shell lọc theo NOTIFY_ACTIONS). */
+  const renotify = id => setNotices(n => [id, ...n.filter(x => x !== id)])
+  const finishEvent = (id, patch) => { setEvents(list => list.map(e => e.id === id ? { ...e, endedAt: nextTime(), step: undefined, ...patch } : e)); renotify(id) }
 
   const actions = useMemo(() => ({
     announce,
@@ -231,20 +236,20 @@ export function AppProvider({ children }) {
     requestRepair: (bot, actor) => {
       const id = newId('e')
       addEvent({ id, action: 'Repair', target: assistantName(bot), actor, status: 'pending', detail: 'Đã nhận yêu cầu, đang khôi phục trợ lý', bots: [bot.key] })
-      setDrawer(current => [...(current ?? []).filter(e => e.type !== 'confirm'), { type: 'event', id }])
-      announce(`Đã nhận yêu cầu Repair cho ${assistantName(bot)}. Thao tác mô phỏng, không tác động hệ thống thật.`)
+      setDrawer(current => [...(current ?? []).filter(e => e.type !== 'confirm'), { type: 'event', id, sent: true }])
+      announce(`Đã nhận yêu cầu Repair cho ${assistantName(bot)}. Thao tác mô phỏng, không tác động hệ thống thật.`, { quiet: true })
     },
     /** Repair nhiều trợ lý từ thanh chọn ở Trợ lý (sau bước xác nhận): mỗi trợ lý một thao tác, giữ phiên bản hiện tại. */
     repairMany: (list, actor) => {
       list.forEach(bot => addEvent({ id: newId('e'), action: 'Repair', target: assistantName(bot), actor, status: 'pending', detail: 'Đã nhận yêu cầu, đang khôi phục trợ lý', bots: [bot.key] }))
-      announce(`Đã nhận yêu cầu Repair cho ${list.length} trợ lý. Theo dõi ở thông báo góc trên hoặc tab Hoạt động.`)
+      announce(`Đã nhận yêu cầu Repair cho ${list.length} trợ lý. Theo dõi ở thông báo góc trên hoặc tab Hoạt động.`, { quiet: true })
     },
     /** Reset: xóa Agent và tạo lại; bộ nhớ dài hạn giữ nguyên. Trợ lý tạm gián đoạn trong lúc khởi động lại. */
     requestReset: (bot, actor) => {
       const id = newId('e')
       addEvent({ id, action: 'Reset', target: assistantName(bot), actor, status: 'pending', detail: 'Đã nhận yêu cầu, đang xóa và tạo lại Agent; bộ nhớ dài hạn giữ nguyên', bots: [bot.key] })
-      setDrawer(current => [...(current ?? []).filter(e => e.type !== 'reset'), { type: 'event', id }])
-      announce(`Đã nhận yêu cầu Reset cho ${assistantName(bot)}. Thao tác mô phỏng, không tác động hệ thống thật.`)
+      setDrawer(current => [...(current ?? []).filter(e => e.type !== 'reset'), { type: 'event', id, sent: true }])
+      announce(`Đã nhận yêu cầu Reset cho ${assistantName(bot)}. Thao tác mô phỏng, không tác động hệ thống thật.`, { quiet: true })
     },
     /** Demo: trả kết quả cho thao tác đơn (Repair, Reset, chạy lại). */
     resolveEvent: (id, ok) => finishEvent(id, ok
@@ -256,7 +261,7 @@ export function AppProvider({ children }) {
         { ...event, id, time: nextTime(), day: 'today', actor, status: 'pending', detail: 'Đang chạy lại toàn bộ thao tác', retryOf: event.id, retriedBy: undefined, error: undefined, endedAt: undefined, step: event.step === undefined ? undefined : 0, simulated: true },
         ...list.map(e => e.id === event.id ? { ...e, retriedBy: id } : e),
       ])
-      setDrawer(current => [...(current ?? []).filter(d => d.type !== 'rerun'), { type: 'event', id }])
+      setDrawer(current => [...(current ?? []).filter(d => d.type !== 'rerun'), { type: 'event', id, sent: true }])
       announce(`Đã nhận yêu cầu chạy lại ${event.action} cho ${event.target}. Lần lỗi trước vẫn được giữ trong nhật ký.`)
     },
     showNewEvents: () => setActivitySeen(eventCount.current),
@@ -315,11 +320,12 @@ export function AppProvider({ children }) {
     onboard: ({ person, agent, version }, actor) => {
       const id = newId('e'), key = newId('n')
       addEvent({ id, action: 'Onboard', target: assistantName(person), actor, status: 'pending', detail: `Đang khởi tạo trợ lý ${agent} ${version}`, step: 0, bots: [], onboard: { key, person, agent, version } })
-      announce(`Đã nhận yêu cầu Onboard trợ lý ${assistantName(person)} cho tài khoản ${person.account}. Gửi thành công chỉ có nghĩa yêu cầu đã được nhận.`)
+      announce(`Đã nhận yêu cầu Onboard trợ lý ${assistantName(person)} cho tài khoản ${person.account}. Gửi thành công chỉ có nghĩa yêu cầu đã được nhận.`, { quiet: true })
       return id
     },
     /** Demo: Onboard hoàn tất → thêm trợ lý ở trạng thái “Chưa có số liệu” cho tới lần đo kế tiếp. */
     completeOnboard: eventId => {
+      renotify(eventId)
       setEvents(list => list.map(e => {
         if (e.id !== eventId || !e.onboard) return e
         const { key, person, agent, version } = e.onboard
@@ -331,11 +337,12 @@ export function AppProvider({ children }) {
       const id = newId('e')
       setBatches(b => ({ ...b, [id]: { target, threads, items: keys.map(bot => ({ bot, status: 'pending' })) } }))
       addEvent({ id, action: 'Upgrade', target: `${keys.length} trợ lý → ${target.agent} ${target.version}`, actor, status: 'pending', detail: `Đang chạy 0/${keys.length}`, bots: keys })
-      announce(`Đã nhận yêu cầu Upgrade cho ${keys.length} trợ lý.`)
+      announce(`Đã nhận yêu cầu Upgrade cho ${keys.length} trợ lý.`, { quiet: true })
       return id
     },
     /** Demo: trả kết quả lô; nếu có từ hai trợ lý trở lên, trợ lý cuối lỗi để minh họa lô thành công một phần. */
     resolveBatch: eventId => {
+      renotify(eventId)
       setBatches(b => {
         const batch = b[eventId]
         if (!batch) return b
@@ -400,7 +407,7 @@ export function AppProvider({ children }) {
     /* ---------- HKD (H01) ---------- */
     upgradePod: (pod, actor) => {
       addEvent({ id: newId('e'), action: 'Upgrade', target: `Pod ${pod.name}`, actor, status: 'pending', detail: `Đang Upgrade pod; ${pod.online} hộ đang online có thể bị gián đoạn` })
-      announce(`Đã nhận yêu cầu Upgrade pod ${pod.name}.`)
+      announce(`Đã nhận yêu cầu Upgrade pod ${pod.name}.`, { quiet: true })
     },
     removeHousehold: (slotKey, actor) => {
       const slot = slots.find(s => s.key === slotKey)
@@ -434,7 +441,7 @@ export function AppProvider({ children }) {
     staffNoAgent: scenario === 'empty' ? [] : STAFF_NO_AGENT.filter(s => !scoped || s.tenant === tenant),
     orphanAgents: scenario === 'empty' ? [] : ORPHAN_AGENTS.filter(a => !scoped || a.tenant === tenant),
     plane, adBatches, notices,
-    bots, allBots, fleet, sources, loading, events: visibleEvents, counts, activitySeen, message, refreshing,
+    bots, allBots, fleet, sources, loading, events: visibleEvents, counts, activitySeen, message, messageQuiet, refreshing,
     agents: visibleAgents, allAgents: agents, batches, sandboxes, chats, slots, selection, setSelection,
     snapshot: SNAPSHOT_AT,
     ...actions,

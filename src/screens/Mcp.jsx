@@ -1,7 +1,7 @@
 import { useApp, agentOf, botsUsing } from '../store.jsx'
 import { MCP_CATALOG, MCP_COMPARE_AT, MCP_EVENTS, MCP_HEALTH } from '../fixtures.js'
 import { SrTitle } from '../components/Shell.jsx'
-import { DataTable, IdentityCell, MobileRow } from '../components/DataTable.jsx'
+import { DataTable, IdentityCell, MobileRow, usePaging } from '../components/DataTable.jsx'
 import { Button, Card, CardHeader, Icon, InlineError, McpCheck, Mono, Segments, StatusText } from '../components/ui.jsx'
 
 /* ======================================================================
@@ -31,6 +31,7 @@ export function mcpImpact(agents, bots, id) {
 
 export default function Mcp() {
   const { agents, bots, status, setFilter, openPanel, sources, retrySource } = useApp()
+  const paging = usePaging('mcp')
   const rows = MCP_CATALOG.map(m => ({ ...m, health: MCP_HEALTH[m.id], impact: mcpImpact(agents, bots, m.id) }))
   const isError = r => r.health.list === 'error' || r.health.call === 'error'
   const filtered = rows.filter(r => !status || (status === 'error' && isError(r)) || (status === 'unchecked' && r.health.call === 'unchecked') || (status === 'changed' && (r.health.added.length || r.health.removed.length)))
@@ -44,9 +45,9 @@ export default function Mcp() {
         <span className="text-[14px] text-muted">Chỉ xem · kiểm mỗi 5 phút</span>
       </div>
       <Card className="p-2">
-        <DataTable label="Danh sách MCP" rows={filtered} rowKey={r => r.id}
+        <DataTable label="Danh sách MCP" rows={filtered} rowKey={r => r.id} {...paging} unit="MCP"
           columns={[
-            { key: 'name', header: 'MCP', className: 'w-[24%] max-w-0', cell: r => <IdentityCell title={r.name} sub={r.desc} onOpen={() => openPanel('mcp', r.id)} /> },
+            { key: 'name', header: 'MCP', className: 'w-[24%] min-w-[200px] max-w-0', cell: r => <IdentityCell title={r.name} sub={r.desc} onOpen={() => openPanel('mcp', r.id)} /> },
             { key: 'conn', header: 'Kết nối', cell: r => sources.mcp !== 'ok' ? <span className="text-muted">—</span> : <McpConn health={r.health} /> },
             { key: 'lat', header: 'Độ trễ', num: true, cell: r => <span className={r.health.latency >= 1000 ? 'font-medium text-warn tabular-nums whitespace-nowrap' : 'tabular-nums whitespace-nowrap'}>{sources.mcp !== 'ok' ? '—' : latencyText(r.health.latency)}</span> },
             { key: 'list', header: 'Liệt kê tool', cell: r => sources.mcp !== 'ok' ? <span className="text-muted">—</span> : <McpCheck kind="list" value={r.health.list} /> },
@@ -66,9 +67,9 @@ export default function Mcp() {
             const m = MCP_CATALOG.find(x => x.id === ev.mcp)
             const [tone, icon, label] = EVENT_LOOK[ev.kind]
             return (
-              <li key={i} className="grid grid-cols-[88px_minmax(0,1fr)] gap-x-4 gap-y-0.5 border-t border-rule py-3 sm:grid-cols-[120px_160px_150px_minmax(0,1fr)] sm:items-center">
+              <li key={i} className="row-click -mx-3 rounded-inner px-3 grid grid-cols-[88px_minmax(0,1fr)] gap-x-4 gap-y-0.5 border-t border-rule py-3 sm:grid-cols-[120px_160px_150px_minmax(0,1fr)] sm:items-center">
                 <span className="text-[14px] text-muted tabular-nums">{ev.at}</span>
-                <button type="button" onClick={() => openPanel('mcp', ev.mcp)} className="text-left font-medium hover:underline underline-offset-4">{m?.name ?? ev.mcp}</button>
+                <button type="button" onClick={() => openPanel('mcp', ev.mcp)} className="card-link text-left font-medium">{m?.name ?? ev.mcp}</button>
                 <span className="col-start-2 sm:col-start-auto"><StatusText tone={tone} icon={icon}>{label}</StatusText></span>
                 <span className="col-start-2 text-[14px] sm:col-start-auto">{ev.text}{ev.tools && <span className="ml-1 text-muted">· chưa rõ có ghi/xóa dữ liệu</span>}</span>
               </li>
@@ -116,9 +117,9 @@ export function McpDetail({ id, Section, Head }) {
         {!impact.length ? <p className="m-0 text-[15px] text-muted">Không phiên bản đang chạy nào dùng MCP này.</p> : (
           <ul className="m-0 grid list-none gap-2 p-0">
             {impact.slice(0, 4).map(p => (
-              <li key={`${p.agent.code}${p.version}`} className="flex flex-wrap items-center justify-between gap-2 rounded-inner border border-line px-3 py-2">
+              <li key={`${p.agent.code}${p.version}`} className="row-click flex flex-wrap items-center justify-between gap-2 rounded-inner border border-line px-3 py-2">
                 <span><Mono>{p.agent.code}</Mono> · {p.version}</span>
-                <Button size="sm" onClick={() => goFromPanel('assistants', { agent: p.agent.code, version: p.version })}>{p.bots.length} trợ lý<Icon name="arrow" /></Button>
+                <Button size="sm" className="card-link" onClick={() => goFromPanel('assistants', { agent: p.agent.code, version: p.version })}>{p.bots.length} trợ lý<Icon name="arrow" /></Button>
               </li>
             ))}
           </ul>

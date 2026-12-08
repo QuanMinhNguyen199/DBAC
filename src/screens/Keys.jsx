@@ -3,7 +3,7 @@ import { keyStatus, mcpInfo } from '../fixtures.js'
 import { agentText, includesText, assistantName, staffSub, staffTitle } from '../lib.js'
 import { UnitCell } from './Agents.jsx'
 import { SrTitle } from '../components/Shell.jsx'
-import { MobileRow } from '../components/DataTable.jsx'
+import { MobileRow, TablePager, usePaging } from '../components/DataTable.jsx'
 import { Button, Card, Icon, InlineError, Mono, SearchInput, Segments, Select } from '../components/ui.jsx'
 import { KEY_LOOK, KeyState, requiredEnv } from './AssistantWs.jsx'
 
@@ -14,10 +14,13 @@ import { KEY_LOOK, KeyState, requiredEnv } from './AssistantWs.jsx'
 
 export default function Keys() {
   const { agents, bots, q, agent, status, setFilter, changeTab, can, sources, retrySource } = useApp()
+  const paging = usePaging('keys')
   const keys = [...new Set(agents.flatMap(a => a.versions.flatMap(v => v.mcp.flatMap(id => mcpInfo(id)?.env ?? []))))]
   const rows = bots.filter(b => includesText(`${assistantName(b)} ${b.account} ${b.staff?.staffId ?? ''} ${b.staff?.fullName ?? ''}`, q) && (!agent || b.agent === agent))
     .map(b => { const env = requiredEnv(agents, b); return { bot: b, cells: Object.fromEntries(keys.map(k => [k, keyStatus(b, k, env)])) } })
     .filter(r => !status || Object.values(r.cells).includes(status))
+  const curPage = Math.min(paging.page, Math.max(1, Math.ceil(rows.length / paging.pageSize)))
+  const pageRows = rows.slice((curPage - 1) * paging.pageSize, curPage * paging.pageSize)
   const exportCsv = () => {
     const head = ['tai_khoan', 'tro_ly', 'ma_can_bo', 'don_vi', 'agent_phien_ban', ...keys]
     const body = rows.map(r => [r.bot.account, assistantName(r.bot), r.bot.staff?.staffId ?? '', r.bot.staff?.unit ?? '', agentText(r.bot), ...keys.map(k => KEY_LOOK[r.cells[k]][2])])
@@ -45,7 +48,7 @@ export default function Keys() {
           <table className="dt">
             <thead><tr><th scope="col">Cán bộ · mã cán bộ</th><th scope="col">Đơn vị</th>{keys.map(k => <th key={k} scope="col"><Mono className="text-[13px]">{k}</Mono></th>)}</tr></thead>
             <tbody>
-              {rows.map(r => (
+              {pageRows.map(r => (
                 <tr key={r.bot.key}>
                   <th scope="row" className="!text-left !font-normal !normal-case">
                     <button type="button" onClick={() => changeTab('assistant', { id: r.bot.key, sub: 'keys' })} className="card-link text-left">
@@ -65,6 +68,7 @@ export default function Keys() {
           </table>
           {!rows.length && <p className="m-0 px-6 py-6 text-[15px] text-muted">Không có cán bộ phù hợp bộ lọc.</p>}
         </div>
+        {rows.length > 0 && <TablePager total={rows.length} {...paging} page={curPage} unit="cán bộ" />}
       </Card>
     </>
   )

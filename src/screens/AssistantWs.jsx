@@ -6,7 +6,7 @@ import { BOT_STATUS, SALUTATIONS, STAFF_ROLES, agentText, accountSlug, cx, podNa
 import { Checkbox, FileInput, PasswordInput } from '@mantine/core'
 import { PageTitle } from '../components/Shell.jsx'
 import { TENANTS, TENANT_IDS, accountSuffix, agentServes, tenantProfile } from '../tenant.js'
-import { DataTable, IdentityCell, MobileRow, usePageSize } from '../components/DataTable.jsx'
+import { DataTable, IdentityCell, MobileRow, usePageSize, usePaging } from '../components/DataTable.jsx'
 import { BotStatus, Breadcrumb, Button, Card, CardHeader, CopyButton, DemoBox, EmptyNote, Field, Icon, IconButton, InlineError, KeyValues, MemoryLevel, MemoryMeter, Mono, RESULT_ICON, ResultStatus, SearchInput, Segments, Select, StatusText, Tabs, TextInput } from '../components/ui.jsx'
 import { AgentVersion, ChipRow, ListToolbar, NeededAction, NoBots, NoMatch, OnboardCell, OrphanAgents, SORTS, SourceErrors, StatusCell, UnitCell, useFilteredBots } from './Agents.jsx'
 import { StaffRows } from '../components/Panel.jsx'
@@ -72,7 +72,7 @@ export function AssistantList() {
             isSelected: b => selection.includes(b.key), toggle: (b, on) => toggle(b.key, on), disabled: b => b.status === 'noagent',
           }}
           columns={[
-            { key: 'who', header: 'Cán bộ · mã cán bộ', className: 'w-[22%] max-w-0', cell: b => <IdentityCell title={staffTitle(b)} sub={staffSub(b)} onOpen={open(b)} /> },
+            { key: 'who', header: 'Cán bộ · mã cán bộ', className: 'w-[22%] min-w-[200px] max-w-0', cell: b => <IdentityCell title={staffTitle(b)} sub={staffSub(b)} onOpen={open(b)} /> },
             { key: 'unit', header: 'Đơn vị · phòng ban', className: 'max-w-[220px]', cell: b => <UnitCell bot={b} /> },
             { key: 'status', header: 'Trạng thái', className: 'min-w-[150px]', cell: b => <StatusCell bot={b} /> },
             { key: 'memory', header: 'Bộ nhớ dài hạn', num: true, cell: b => b.status === 'noagent' ? <span className="text-muted">—</span> : <MemoryMeter memory={b.memory} /> },
@@ -167,11 +167,11 @@ function AssistantOverview({ bot }) {
           ]} />
         </div>
       </Card>
-      <Card>
+      <Card clickable={!bot.legacy}>
         <CardHeader title="Agent và phiên bản" />
         <div className="px-6 pb-6">
           {bot.legacy ? <KeyValues rows={[['Agent', <span className="text-muted">Bản cũ, chưa đóng gói theo Agent</span>], ['Image', <Mono>{bot.legacy.image}</Mono>], ['Gợi ý', 'Upgrade sang một Agent để quản lý persona, MCP và phiên bản.']]} /> : <KeyValues rows={[
-            ['Agent', <button type="button" className="text-left underline underline-offset-4" onClick={() => changeTab('agent', { id: bot.agent, version: bot.version })}><Mono>{bot.agent}</Mono></button>],
+            ['Agent', <button type="button" className="card-link text-left underline underline-offset-4" onClick={() => changeTab('agent', { id: bot.agent, version: bot.version })}><Mono>{bot.agent}</Mono></button>],
             ['Phiên bản', <span>{bot.version}{v && <span className="text-[14px] text-muted"> · build {v.at}</span>}</span>],
             ['Model', v?.model ?? '—'],
             ['MCP', v ? v.mcp.map(id => mcpInfo(id)?.name ?? id).join(', ') : '—'],
@@ -456,7 +456,7 @@ function AdState({ item }) {
 /** Kết quả một lô Onboard từ Excel: đếm theo trạng thái, bảng từng cán bộ (8 dòng/trang). */
 function AdBatchView({ id }) {
   const { adBatches, events, setFilter, advanceAdBatch } = useApp()
-  const [page, setPage] = useState(1)
+  const paging = usePaging('ad-batch')
   const batch = adBatches[id]
   const event = events.find(e => e.id === id)
   if (!batch || !event) return <Card><EmptyNote action={<Button onClick={() => setFilter('mode', '')}>Về Thêm trợ lý</Button>}>Không tìm thấy lô này. Lô Onboard từ Excel chỉ giữ trong phiên làm việc của prototype.</EmptyNote></Card>
@@ -472,7 +472,7 @@ function AdBatchView({ id }) {
         ))}
       </div>
       <Card className="p-2">
-        <DataTable label="Kết quả từng cán bộ" rows={batch.items} rowKey={i => i.key} page={page} pageSize={8} onPage={setPage} unit="cán bộ"
+        <DataTable label="Kết quả từng cán bộ" rows={batch.items} rowKey={i => i.key} {...paging} unit="cán bộ"
           columns={[
             { key: 'ad', header: 'AD Account', cell: i => i.ad ? <Mono>{i.ad}</Mono> : <span className="text-muted">—</span> },
             { key: 'name', header: 'Họ và tên', cell: i => <span className="block leading-5"><span className="block font-medium">{i.name}</span><span className="block text-[14px] text-muted">{i.title}</span></span> },

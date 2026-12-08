@@ -5,7 +5,7 @@ import { cx, includesText, assistantName, staffSub, staffTitle } from '../lib.js
 import { Loader } from '@mantine/core'
 import { PageTitle, SrTitle } from '../components/Shell.jsx'
 import { TENANT, tenantProfile } from '../tenant.js'
-import { DataTable, IdentityCell, MobileRow } from '../components/DataTable.jsx'
+import { DataTable, IdentityCell, MobileRow, usePaging } from '../components/DataTable.jsx'
 import { BotStatus, Breadcrumb, BuildState, Button, Card, CardHeader, CopyButton, DemoBox, EmptyNote, Field, Icon, IconButton, InlineError, KeyValues, MemoryMeter, Meter, Mono, SearchInput, Segments, Select, Tabs, TextArea, TextInput, Toggle } from '../components/ui.jsx'
 
 /* ======================================================================
@@ -30,6 +30,7 @@ function SourceNotice() {
 
 export function AgentList() {
   const { agents, bots, can, changeTab, q, status, setFilter, sources, loading } = useApp()
+  const paging = usePaging('agents')
   const harborOk = sources.harbor === 'ok'
   const rows = agents.filter(a => includesText(`${a.name} ${a.code}`, q)).filter(a => {
     const used = botsUsing(bots, a.code).length
@@ -56,10 +57,10 @@ export function AgentList() {
         </div>
       </div>
       <Card className="p-2">
-        <DataTable label="Danh sách Agent" loading={loading} rows={rows} rowKey={a => a.code}
+        <DataTable label="Danh sách Agent" loading={loading} rows={rows} rowKey={a => a.code} {...paging} unit="Agent"
           empty={<EmptyNote>Không có Agent phù hợp. Thử đổi từ khóa hoặc bỏ bộ lọc.</EmptyNote>}
           columns={[
-            { key: 'name', header: 'Agent', className: 'w-[28%] max-w-0', cell: a => <IdentityCell title={a.name} sub={a.code} onOpen={() => changeTab('agent', { id: a.code })} /> },
+            { key: 'name', header: 'Agent', className: 'w-[28%] min-w-[200px] max-w-0', cell: a => <IdentityCell title={a.name} sub={a.code} onOpen={() => changeTab('agent', { id: a.code })} /> },
             { key: 'latest', header: 'Phiên bản mới nhất', cell: a => !harborOk ? <span className="text-muted">—</span> : latestReady(a) ? <span><span className="font-medium">{latestReady(a).name}</span><span className="block text-[14px] text-muted">{latestReady(a).at}</span></span> : <span className="text-muted">Chưa có phiên bản</span> },
             { key: 'used', header: 'Trợ lý sử dụng', cell: a => (
               <button type="button" onClick={() => changeTab('assistants', { agent: a.code })} className="text-left hover:underline underline-offset-4">
@@ -304,6 +305,7 @@ function AgentConfig({ agent }) {
 
 function AgentBuilds({ agent }) {
   const { bots, advanceBuild, changeTab, sources } = useApp()
+  const paging = usePaging('agent-builds')
   const running = agent.versions.filter(inFlight)
   return (
     <>
@@ -329,10 +331,10 @@ function AgentBuilds({ agent }) {
         </Card>
       ))}
       <Card className="p-2">
-        <DataTable label="Lịch sử phiên bản" rows={agent.versions} rowKey={v => v.commit} rowClass={v => v.fresh && 'motion-new'}
+        <DataTable label="Lịch sử phiên bản" rows={agent.versions} rowKey={v => v.commit} {...paging} unit="phiên bản" rowClass={v => v.fresh && 'motion-new'}
           empty={<EmptyNote>Chưa có lần build nào.</EmptyNote>}
           columns={[
-            { key: 'v', header: 'Phiên bản', cell: v => <span className="font-medium">{versionLabel(v)}</span> },
+            { key: 'v', header: 'Phiên bản', cell: v => v.name ? <button type="button" onClick={() => changeTab('agent', { id: agent.code, version: v.name })} className="card-link text-left font-medium">{versionLabel(v)}</button> : <span className="font-medium">{versionLabel(v)}</span> },
             { key: 'commit', header: 'Commit', cell: v => <Mono>{v.commit}</Mono> },
             { key: 'at', header: 'Thời gian', className: 'whitespace-nowrap', cell: v => <span>{v.at}<span className="block text-[14px] text-muted">{v.by ?? '—'}</span></span> },
             { key: 'state', header: 'Build', cell: v => <span className="flex flex-col"><BuildState state={sources.git !== 'ok' && inFlight(v) ? 'unknown' : v.state} />{v.error && <span className="max-w-[280px] text-[14px] text-neg">{v.error}</span>}</span> },
@@ -344,7 +346,7 @@ function AgentBuilds({ agent }) {
               </span>
             ) },
           ]}
-          mobile={v => <MobileRow title={versionLabel(v)} aside={<BuildState state={v.state} />} meta={`${v.commit} · ${v.at}${v.name ? ` · ${botsUsing(bots, agent.code, v.name).length} trợ lý` : ''}`} onOpen={() => {}} />}
+          mobile={v => <MobileRow title={versionLabel(v)} aside={<BuildState state={v.state} />} meta={`${v.commit} · ${v.at}${v.name ? ` · ${botsUsing(bots, agent.code, v.name).length} trợ lý` : ''}`} onOpen={v.name ? () => changeTab('agent', { id: agent.code, version: v.name }) : undefined} />}
         />
       </Card>
     </>
@@ -354,6 +356,7 @@ function AgentBuilds({ agent }) {
 function AgentAssistants({ agent }) {
   const { bots, changeTab, openPanel } = useApp()
   const [ver, setVer] = useState('')
+  const paging = usePaging('agent-assistants')
   const rows = botsUsing(bots, agent.code, ver)
   return (
     <Card className="p-2">
@@ -364,7 +367,7 @@ function AgentAssistants({ agent }) {
         </Select>
         <Button size="sm" onClick={() => changeTab('assistants', { agent: agent.code, version: ver })}>Mở trong Danh sách trợ lý<Icon name="arrow" /></Button>
       </div>
-      <DataTable label="Trợ lý sử dụng Agent" rows={rows} rowKey={b => b.key}
+      <DataTable label="Trợ lý sử dụng Agent" rows={rows} rowKey={b => b.key} {...paging} unit="trợ lý"
         empty={<EmptyNote>Chưa có trợ lý dùng {ver ? `phiên bản ${ver}` : 'Agent này'}. Đây là trạng thái bình thường của bản vừa build.</EmptyNote>}
         columns={[
           { key: 'who', header: 'Cán bộ · mã cán bộ', cell: b => <IdentityCell title={staffTitle(b)} sub={staffSub(b)} onOpen={() => openPanel('bot', b.key)} /> },

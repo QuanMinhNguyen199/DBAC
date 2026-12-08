@@ -263,6 +263,13 @@ body {
 
 /* Toast: nâng lên từ dưới. */
 .motion-toast { animation: enter-up var(--dur-base) var(--ease-out); }
+@keyframes toast-out { to { opacity: 0; transform: translateY(6px); } }
+.motion-toast-out { animation: toast-out 180ms ease-in forwards; }
+/* Thẻ thông báo góc trên: mờ dần vào và ra, trượt nhẹ 6px; chỉ opacity/transform. */
+@keyframes notice-in { from { opacity: 0; transform: translateY(-6px); } }
+@keyframes notice-out { to { opacity: 0; transform: translateY(-6px); } }
+.motion-notice { animation: notice-in 220ms var(--ease-out) both; }
+.motion-notice[data-leaving] { animation: notice-out 180ms ease-in forwards; pointer-events: none; }
 
 /* Dòng vừa được chèn (sau “Có N thao tác mới”, phiên bản mới): nền nhấn nhạt dần về trong suốt. */
 @keyframes row-new { from { background-color: color-mix(in oklab, var(--color-action) 22%, transparent); } }
@@ -442,9 +449,8 @@ details.motion-details[open]::details-content { block-size: auto; }
 .notices {
   position: fixed;
   inset: 16px 16px auto auto;
-  width: min(380px, calc(100vw - 32px));
-  max-height: calc(100dvh - 32px);
-  overflow-y: auto;
+  width: min(360px, calc(100vw - 32px));
+  overflow: visible; /* không cắt bóng đổ của thẻ (trước đây thành khung xám); tối đa 3 thẻ nên không cần cuộn */
   margin: 0;
   padding: 0;
   border: 0;
@@ -452,6 +458,10 @@ details.motion-details[open]::details-content { block-size: auto; }
   color: var(--color-ink);
 }
 .notices:empty, .notices:not(:has(li)) { display: none; }
+/* Panel đang mở (rộng 520px, lề 12px): đứng bên trái panel; màn không đủ chỗ cho cả hai thì tạm ẩn. */
+.notices[data-beside] { right: calc(520px + 12px + 16px); }
+@media (max-width: 60rem) { .notices[data-beside] { display: none; } }
+@media (min-width: 60rem) { .toast-zone[data-beside] { right: calc(520px + 12px); } }
 
 /* Chỉ chỗ cần thao tác sau khi được đưa tới (Upgrade: chọn phiên bản đích, xác nhận). Lớp sáng nằm sẵn, chỉ animate opacity. */
 .attn { position: relative; }

@@ -4,15 +4,42 @@ import { useMediaQuery } from '@mantine/hooks'
 import { cx } from '../lib.js'
 import { Icon, Select, Skeleton } from './ui.jsx'
 
-const SIZES = ['5', '10', '25', '50']
+const SIZES = ['10', '25', '50']
 const SIZE_OPTIONS = SIZES.map(n => ({ value: n, label: `${n} dòng` }))
 
-/** Số dòng mỗi trang (mặc định 5), nhớ theo bảng trên trình duyệt này. Trả về props truyền thẳng cho DataTable. */
+/** Số dòng mỗi trang (mặc định 10), nhớ theo bảng trên trình duyệt này. Trả về props truyền thẳng cho DataTable. */
 export function usePageSize(key) {
   const storage = `aoc-rows-${key}`
-  const [choice, setChoiceState] = useState(() => { try { const v = localStorage.getItem(storage); return SIZES.includes(v) ? v : '5' } catch { return '5' } })
+  const [choice, setChoiceState] = useState(() => { try { const v = localStorage.getItem(storage); return SIZES.includes(v) ? v : '10' } catch { return '10' } })
   const setChoice = v => { setChoiceState(v); try { localStorage.setItem(storage, v) } catch { /* bỏ qua */ } }
   return { pageSize: Number(choice), sizeChoice: choice, onSizeChoice: setChoice }
+}
+
+/** Phân trang giữ trong component (bảng không ghi trang lên URL): trang hiện tại + số dòng mỗi trang. */
+export function usePaging(key) {
+  const [page, setPage] = useState(1)
+  return { page, onPage: setPage, ...usePageSize(key) }
+}
+
+/** Thanh dưới bảng: “1–5 / N”, chọn số dòng, số trang. Dùng chung cho DataTable và bảng tự dựng (ma trận khóa). */
+export function TablePager({ total, page, pageSize, onPage, unit, sizeChoice, onSizeChoice }) {
+  const narrow = useMediaQuery('(max-width: 40rem)') // mobile: dãy số trang gọn để không xuống dòng
+  const pages = Math.max(1, Math.ceil(total / pageSize))
+  const current = Math.min(Math.max(1, page), pages)
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-3 border-t border-rule px-4 py-3 text-[14px] text-muted md:px-5">
+      <span className="flex flex-wrap items-center gap-3">
+        <span className="tabular-nums">{(current - 1) * pageSize + 1}–{Math.min(current * pageSize, total)} / {total} {unit}</span>
+        {onSizeChoice && <Select label="Số dòng mỗi trang" size="xs" value={sizeChoice} onChange={e => { onSizeChoice(e.target.value); onPage?.(1) }} data={SIZE_OPTIONS} />}
+      </span>
+      {pages > 1 && (
+        <nav aria-label="Phân trang"><Pagination total={pages} value={current} onChange={onPage} size={narrow ? 'sm' : 'md'} siblings={narrow ? 0 : 1} radius="xl" color="var(--color-accent)" gap={4}
+          getControlProps={c => ({ 'aria-label': c === 'previous' ? 'Trang trước' : c === 'next' ? 'Trang sau' : undefined })}
+          getItemProps={n => ({ 'aria-label': `Trang ${n}`, 'aria-current': n === current ? 'page' : undefined })}
+          previousIcon={() => <Icon name="back" />} nextIcon={() => <Icon name="chevron" />} classNames={{ control: 'tabular-nums' }} /></nav>
+      )}
+    </div>
+  )
 }
 
 /**
@@ -25,7 +52,6 @@ export function DataTable({ label, columns, rows, rowKey, rowClass, mobile, load
   const pages = pageSize ? Math.max(1, Math.ceil(rows.length / pageSize)) : 1
   const current = Math.min(Math.max(1, page), pages)
   const visible = pageSize ? rows.slice((current - 1) * pageSize, current * pageSize) : rows
-  const narrow = useMediaQuery('(max-width: 40rem)') // mobile: dãy số trang gọn để không xuống dòng
   return (
     <>
       <div className="dt-wrap" role="region" aria-label={label} tabIndex={0} aria-busy={loading || undefined}>
@@ -50,20 +76,7 @@ export function DataTable({ label, columns, rows, rowKey, rowClass, mobile, load
         </Table>
         {!loading && !rows.length && empty}
       </div>
-      {pageSize && !loading && rows.length > 0 && (
-        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-rule px-4 py-3 text-[14px] text-muted md:px-5">
-          <span className="flex flex-wrap items-center gap-3">
-            <span className="tabular-nums">{(current - 1) * pageSize + 1}–{Math.min(current * pageSize, rows.length)} / {rows.length} {unit}</span>
-            {onSizeChoice && <Select label="Số dòng mỗi trang" size="xs" value={sizeChoice} onChange={e => { onSizeChoice(e.target.value); onPage?.(1) }} data={SIZE_OPTIONS} />}
-          </span>
-          {pages > 1 && (
-            <nav aria-label="Phân trang"><Pagination total={pages} value={current} onChange={onPage} size={narrow ? 'sm' : 'md'} siblings={narrow ? 0 : 1} radius="xl" color="var(--color-accent)" gap={4}
-              getControlProps={c => ({ 'aria-label': c === 'previous' ? 'Trang trước' : c === 'next' ? 'Trang sau' : undefined })}
-              getItemProps={n => ({ 'aria-label': `Trang ${n}`, 'aria-current': n === current ? 'page' : undefined })}
-              previousIcon={() => <Icon name="back" />} nextIcon={() => <Icon name="chevron" />} classNames={{ control: 'tabular-nums' }} /></nav>
-          )}
-        </div>
-      )}
+      {pageSize && !loading && rows.length > 0 && <TablePager total={rows.length} page={current} pageSize={pageSize} onPage={onPage} unit={unit} sizeChoice={sizeChoice} onSizeChoice={onSizeChoice} />}
     </>
   )
 }
@@ -93,7 +106,7 @@ export function MobileRow({ title, aside, meta, onOpen, selected }) {
         </span>
         <span className="mt-0.5 block text-[14px] text-muted">{meta}</span>
       </span>
-      {!selectable && <Icon name="chevron" className="size-4 text-muted" />}
+      {!selectable && onOpen && <Icon name="chevron" className="size-4 text-muted" />}
     </button>
   )
 }

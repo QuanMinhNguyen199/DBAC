@@ -5,7 +5,7 @@ import { agentText, cx, eventTime, flashAttention, includesText, assistantName, 
 import { LEGACY_FILTER, UnitCell } from './Agents.jsx'
 import { Checkbox } from '@mantine/core'
 import { PageTitle, SrTitle } from '../components/Shell.jsx'
-import { DataTable, IdentityCell, MobileRow, usePageSize } from '../components/DataTable.jsx'
+import { DataTable, IdentityCell, MobileRow, usePageSize, usePaging } from '../components/DataTable.jsx'
 import { BotStatus, Button, Card, CardHeader, Chip, DemoBox, EmptyNote, Field, Icon, IconButton, InlineError, KeyValues, Mono, ResultStatus, SearchInput, Select, StatusText, TextInput } from '../components/ui.jsx'
 import { PermissionNote } from './AgentWs.jsx'
 import { TENANTS, TENANT_IDS, agentServes } from '../tenant.js'
@@ -123,9 +123,9 @@ export default function Upgrade() {
           )}
         </div>
         {targetVersion && (
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-inner bg-ground/60 px-4 py-3">
+          <div className="row-click flex flex-wrap items-center justify-between gap-3 rounded-inner bg-ground/60 px-4 py-3">
             <span className="text-[15px]"><Mono>{target.agent}</Mono> {target.version} · build {targetVersion.at} · model {targetVersion.model} · MCP {targetVersion.mcp.map(id => mcpInfo(id)?.name ?? id).join(', ')}</span>
-            <IconButton size="sm" icon="arrow" label="Xem cấu hình phiên bản đích" onClick={() => changeTab('agent', { id: target.agent, version: target.version })} />
+            <IconButton size="sm" icon="arrow" label="Xem cấu hình phiên bản đích" cardLink onClick={() => changeTab('agent', { id: target.agent, version: target.version })} />
           </div>
         )}
       </Step>
@@ -153,7 +153,7 @@ export default function Upgrade() {
             empty={<EmptyNote>Không có trợ lý phù hợp bộ lọc.</EmptyNote>}
             select={{ header: <span className="sr-only">Chọn</span>, label: b => `Chọn ${staffTitle(b)}`, isSelected: b => selection.includes(b.key), toggle: (b, on) => setSelection(s => on ? [...new Set([...s, b.key])] : s.filter(k => k !== b.key)) }}
             columns={[
-              { key: 'who', header: 'Cán bộ · mã cán bộ', className: 'max-w-0 w-[22%]', cell: b => <IdentityCell title={staffTitle(b)} sub={staffSub(b)} pressed={selection.includes(b.key)} label={`${selection.includes(b.key) ? 'Bỏ chọn' : 'Chọn'} ${staffTitle(b)}`}
+              { key: 'who', header: 'Cán bộ · mã cán bộ', className: 'min-w-[200px] max-w-0 w-[22%]', cell: b => <IdentityCell title={staffTitle(b)} sub={staffSub(b)} pressed={selection.includes(b.key)} label={`${selection.includes(b.key) ? 'Bỏ chọn' : 'Chọn'} ${staffTitle(b)}`}
                 onOpen={() => setSelection(s => s.includes(b.key) ? s.filter(k => k !== b.key) : [...s, b.key])} /> },
               { key: 'cur', header: 'Hiện tại', className: 'min-w-[220px]', cell: b => b.legacy ? <span className="grid"><span className="text-muted">Bản cũ</span><Mono className="text-[13px] whitespace-nowrap text-muted">{b.legacy.tag}</Mono></span> : <span className="grid"><Mono className="whitespace-nowrap">{b.agent}</Mono><span className="text-[14px] text-muted">{b.version}</span></span> },
               { key: 'unit', header: 'Đơn vị · phòng ban', className: 'max-w-[200px]', cell: b => <UnitCell bot={b} /> },
@@ -227,6 +227,7 @@ export default function Upgrade() {
 
 function BatchView({ id }) {
   const { batches, events, bots, fleet, setFilter, resolveBatch, openPanel, changeTab, setSelection } = useApp()
+  const paging = usePaging('upgrade-batch')
   const batch = batches[id]
   const event = events.find(e => e.id === id)
   if (!batch || !event) return <Card><EmptyNote action={<Button onClick={() => setFilter('mode', '')}>Về Cấu hình & Upgrade</Button>}>Không tìm thấy lô này.</EmptyNote></Card>
@@ -251,7 +252,7 @@ function BatchView({ id }) {
         </div>
       )}
       <Card className="p-2">
-        <DataTable label="Kết quả từng trợ lý" rows={batch.items} rowKey={i => i.bot}
+        <DataTable label="Kết quả từng trợ lý" rows={batch.items} rowKey={i => i.bot} {...paging} unit="trợ lý"
           columns={[
             { key: 'who', header: 'Cán bộ · mã cán bộ', cell: i => { const b = botOf(i.bot); return <IdentityCell title={b ? staffTitle(b) : i.bot} sub={b ? staffSub(b) : undefined} onOpen={b ? () => openPanel('bot', b.key) : undefined} /> } },
             { key: 'res', header: 'Kết quả', cell: i => <ResultStatus status={i.status} /> },

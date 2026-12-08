@@ -372,7 +372,7 @@ function Steps({ event }) {
   )
 }
 
-function EventView({ id }) {
+function EventView({ id, entry }) {
   const { events, bots, can, openPanel, batches, adBatches, goFromPanel, resolveEvent, completeOnboard, setSelection } = useApp()
   const e = events.find(x => x.id === id)
   if (!e) return <Head title="Không tìm thấy thao tác" />
@@ -389,6 +389,13 @@ function EventView({ id }) {
           {hasSteps && e.status !== 'success' && <span className="text-[14px] text-muted">Bước {e.step + 1}/{ONBOARD_STEPS.length}</span>}
         </div>
       </Head>
+      {entry?.sent && e.status === 'pending' && (
+        /* Vừa gửi từ bước xác nhận: báo ngay trong panel, người dùng không phải đóng panel để biết yêu cầu đã đi. */
+        <div className="motion-pop mx-5 mb-4 flex items-start gap-2.5 rounded-inner bg-pos-bg px-4 py-3 text-pos md:mx-6">
+          <Icon name="check" className="mt-0.5 size-5 flex-none" />
+          <p className="m-0 text-[15px] leading-6"><span className="font-medium">Đã gửi yêu cầu {e.action}.</span> Hệ thống đang xử lý; kết quả cập nhật ngay tại đây.</p>
+        </div>
+      )}
       <Section title="Thông tin">
         <dl className="m-0 grid grid-cols-[112px_1fr] gap-x-3 gap-y-1.5 text-[15px]">
           <dt className="text-muted">Người làm</dt><dd className="m-0">{e.actor}</dd>
@@ -564,7 +571,7 @@ export default function Panel() {
           </div>
         )}
         <Drawer.Body p={0} className="pb-6">
-          {View && <div key={`${top.type}:${top.id}`} className="motion-enter"><View id={top.id} /></div>}
+          {View && <div key={`${top.type}:${top.id}`} className="motion-enter"><View id={top.id} entry={top} /></div>}
         </Drawer.Body>
       </Drawer.Content>
     </Drawer.Root>

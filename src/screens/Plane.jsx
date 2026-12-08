@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useApp } from '../store.jsx'
 import { assistantName, includesText, staffSub, staffTitle } from '../lib.js'
 import { SrTitle } from '../components/Shell.jsx'
-import { DataTable, IdentityCell, MobileRow } from '../components/DataTable.jsx'
+import { DataTable, IdentityCell, MobileRow, usePaging } from '../components/DataTable.jsx'
 import { Button, Card, EmptyNote, Icon, Mono, SearchInput, Segments, StatusText } from '../components/ui.jsx'
 import { UnitCell } from './Agents.jsx'
 import { PermissionNote } from './AgentWs.jsx'
@@ -45,6 +45,7 @@ export default function Plane() {
   const [filter, setFilter] = useState('')
   const [selected, setSelected] = useState([])
   const [confirmApply, setConfirmApply] = useState(false)
+  const paging = usePaging('plane')
   if (!can.act) return <PermissionNote title="Kết nối Plane" text="Lấy key và áp dụng Plane dành cho vai trò vận hành." />
 
   const all = bots.filter(b => b.staff && plane[b.key] && b.status !== 'off')
@@ -94,11 +95,11 @@ export default function Plane() {
       )}
 
       <Card className="p-2">
-        <DataTable label="Trạng thái Plane theo trợ lý" rows={rows} rowKey={b => b.key} page={1} pageSize={50} onPage={() => {}} unit="trợ lý"
+        <DataTable label="Trạng thái Plane theo trợ lý" rows={rows} rowKey={b => b.key} {...paging} unit="trợ lý"
           empty={<EmptyNote>Không có trợ lý phù hợp.</EmptyNote>}
           select={{ header: <span className="sr-only">Chọn</span>, label: b => `Chọn ${staffTitle(b)}`, isSelected: b => selected.includes(b.key), toggle: (b, on) => toggle(b.key, on) }}
           columns={[
-            { key: 'who', header: 'Cán bộ · mã cán bộ', className: 'w-[22%] max-w-0', cell: b => <IdentityCell title={staffTitle(b)} sub={staffSub(b)} /> },
+            { key: 'who', header: 'Cán bộ · mã cán bộ', className: 'w-[22%] min-w-[200px] max-w-0', cell: b => <IdentityCell title={staffTitle(b)} sub={staffSub(b)} pressed={selected.includes(b.key)} label={`${selected.includes(b.key) ? 'Bỏ chọn' : 'Chọn'} ${staffTitle(b)}`} onOpen={() => toggle(b.key, !selected.includes(b.key))} /> },
             { key: 'unit', header: 'Đơn vị', cell: b => <UnitCell bot={b} /> },
             { key: 'state', header: 'Trạng thái Plane', cell: b => <PlaneState value={plane[b.key].state} /> },
             { key: 'email', header: 'Email Plane', cell: b => plane[b.key].email ? <Mono>{plane[b.key].email}</Mono> : <span className="text-muted">—</span> },
