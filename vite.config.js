@@ -11,7 +11,6 @@ export default defineConfig({
     rollupOptions: {
       input: {
         dashboard: fileURLToPath(new URL('./index.html', import.meta.url)),
-        designSystem: fileURLToPath(new URL('./design-system/index.html', import.meta.url)),
         // bản "bìa hồ sơ" chuyển sang React + Mantine (đợt 1, 08/12/2026)
         banHo: fileURLToPath(new URL('./ban-ho-react/index.html', import.meta.url)),
       },
