@@ -4,13 +4,24 @@ import { useDebouncedCallback } from '@mantine/hooks'
 import {
   NOW, RESULT, STEP_DESC, actionLabel, byId, dayCounts, dd, ddmm, dmhm, dur, full, mask, pct, signed, size, ts, weekdayCounts,
 } from './model.js'
-import { aLink, link, setParam, useRoute, withParams } from './router.js'
+import { aLink, backTo, link, navLink, setParam, useRoute, withParams } from './router.js'
 
 /* ---------- trạng thái dùng chung: toast, trợ lý đã chọn ---------- */
 const Ctx = createContext(null)
 export const useApp = () => useContext(Ctx)
 
+/* Phiên đăng nhập mô phỏng (SSO Keycloak ở bản thật). Dùng chung khoá sessionStorage với bản chính,
+   nên đổi bản bằng nút đổi bản không phải đăng nhập lại; F5 vẫn giữ phiên, đóng tab thì hết. */
+const SIGNED_KEY = 'aoc-signed-in'
+const readSigned = () => { try { return sessionStorage.getItem(SIGNED_KEY) === '1' } catch { return false } }
+
 export function AppState({ children }) {
+  const [signedIn, setSigned] = useState(readSigned)
+  const [signedOut, setSignedOut] = useState(false) // vừa bấm Đăng xuất: màn đăng nhập báo lại cho rõ
+  const signIn = useCallback(() => {
+    try { sessionStorage.setItem(SIGNED_KEY, '1') } catch { /* chặn lưu: chỉ giữ trong lần mở này */ }
+    setSignedOut(false); setSigned(true)
+  }, [])
   // tập đã chọn theo từng màn (Upgrade, Plane): giữ khi đổi bộ lọc hoặc rời màn rồi quay lại
   const [sels, setSels] = useState({})
   const [toast, setToast] = useState(null)
@@ -23,8 +34,13 @@ export function AppState({ children }) {
   /** Bản thiết kế không gọi API ghi: nút thao tác chỉ báo API mà bản thật sẽ gọi. */
   const act = useCallback(api => say(<>Bản thiết kế, chưa gọi API.<br />Bản thật sẽ chạy: <code>{api}</code></>), [say])
   const setSel = useCallback((name, fn) => setSels(all => ({ ...all, [name]: fn(new Set(all[name] || [])) })), [])
+  // đăng xuất: bỏ phiên và các lựa chọn đang dở (máy dùng chung), giữ cài đặt cá nhân
+  const signOut = useCallback(() => {
+    try { sessionStorage.removeItem(SIGNED_KEY) } catch { /* bỏ qua */ }
+    setSels({}); setToast(null); setSignedOut(true); setSigned(false)
+  }, [])
   return (
-    <Ctx.Provider value={{ sels, setSel, say, act }}>
+    <Ctx.Provider value={{ sels, setSel, say, act, signedIn, signedOut, signIn, signOut }}>
       {children}
       <div className="toast-zone" role="status" aria-live="polite">
         {toast && (
@@ -81,11 +97,24 @@ export function UpTray() {
 /* ---------- khung trang ---------- */
 export const AsOf = () => <span className="asof">Số liệu lúc {full(NOW)}</span>
 
+/** Nút quay về danh sách ở màn chi tiết: về đúng bộ lọc, trang và vị trí cuộn lúc rời danh sách.
+    Vẫn là link (href) nên mở tab mới hay Ctrl+click vẫn được. */
+export function BackLink({ route, children }) {
+  return (
+    <a className="back" href={navLink(route)}
+      onClick={e => { if (e.button || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return; e.preventDefault(); backTo(route) }}>
+      <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3.5 5.5 8l4.5 4.5" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" /></svg>
+      {children}
+    </a>
+  )
+}
+
 /** navTitle: tiêu đề trùng tên tab đang sáng trên menu, nên chỉ giữ h1 cho trình đọc màn hình, không hiện lại lần nữa. */
-export function Head({ title, sub, acts, crumb, navTitle }) {
+export function Head({ title, sub, acts, crumb, back, navTitle }) {
   return (
     <div className={`head${navTitle ? ' notitle' : ''}`}>
       <div>
+        {back && <div className="crumb">{back}</div>}
         {crumb && <div className="crumb">{crumb}</div>}
         <h1 className={navTitle ? 'sr' : undefined}>{title}</h1>
         {sub && <p>{sub}</p>}

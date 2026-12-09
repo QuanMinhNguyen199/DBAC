@@ -6,6 +6,7 @@ import {
 } from '../ui.jsx'
 import { legacyItem } from './Overview.jsx'
 
+
 const SIZE = 20
 
 export default function Assistants({ q }) {

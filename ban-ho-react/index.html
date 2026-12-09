@@ -4,6 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>AOC</title>
+  <!-- giao diện sáng/tối đã chọn (hồ sơ → Giao diện): đặt trước khi vẽ để không nháy nền sáng -->
+  <script>try { document.documentElement.setAttribute('data-mantine-color-scheme', localStorage.getItem('aoc-theme') === 'dark' ? 'dark' : 'light') } catch (e) {}</script>
   <!-- dữ liệu dùng chung với bản HTML: public/ban-ho/data.js (ngoài git) -->
   <script src="../ban-ho/data.js"></script>
   <!-- không có dữ liệu thật (vd GitHub Pages) thì nạp dữ liệu minh họa ẩn danh: public/demo/data.js, sinh bằng scripts/make-demo-data.mjs -->

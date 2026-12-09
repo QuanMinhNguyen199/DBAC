@@ -1,7 +1,7 @@
 import { useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import { parse, rememberQuery, saveScroll, takeRestore, useRoute } from './router.js'
-import { Topbar } from './Shell.jsx'
-import { AppState, UpTray } from './ui.jsx'
+import { Login, Topbar } from './Shell.jsx'
+import { AppState, UpTray, useApp } from './ui.jsx'
 import Overview from './pages/Overview.jsx'
 import Assistants from './pages/Assistants.jsx'
 import Assistant from './pages/Assistant.jsx'
@@ -15,6 +15,18 @@ import Keys from './pages/Keys.jsx'
 import Plane from './pages/Plane.jsx'
 import Matrix from './pages/Matrix.jsx'
 import MapPage from './pages/Map.jsx'
+
+/** Chưa đăng nhập thì chỉ hiện màn đăng nhập; URL giữ nguyên nên đăng nhập xong mở đúng màn đang định vào. */
+/* tiêu đề tab đặt bên trong Gate: đang ở màn đăng nhập thì Login giữ tiêu đề "Đăng nhập" */
+function Title({ title }) {
+  useEffect(() => { document.title = `${title}: AOC` }, [title])
+  return null
+}
+
+function Gate({ children }) {
+  const { signedIn } = useApp()
+  return signedIn ? children : <Login />
+}
 
 const PAGES = {
   overview: [Overview, 'Tổng quan'], assistants: [Assistants, 'Trợ lý'], assistant: [Assistant, 'Trợ lý'], activity: [Activity, 'Hoạt động'],
@@ -42,7 +54,6 @@ export default function App() {
     addEventListener('scroll', f, { passive: true })
     return () => removeEventListener('scroll', f)
   }, [key])
-  useEffect(() => { document.title = `${title}: AOC` }, [title])
   // ghi điểm dừng theo URL thật (now), kể cả đổi bộ lọc tại chỗ bằng setParam
   useEffect(() => { if (!now.id && PAGES[now.route]) rememberQuery(now.route, now.q) }, [now])
   // lượt render ưu tiên cao (URL vừa đổi) chỉ cập nhật thanh trên, không vẽ lại trang cũ
@@ -52,12 +63,15 @@ export default function App() {
   ), [key, Page, r])
   return (
     <AppState>
+      <Gate>
+      <Title title={title} />
       <a className="skip" href="#main" onClick={e => { e.preventDefault(); document.getElementById('main')?.focus() }}>Bỏ qua thanh trên</a>
       <Topbar route={navRoute} />
       <main id="main" tabIndex={-1}>
         {page}
       </main>
       {(navRoute === 'assistants' || navRoute === 'assistant') && <UpTray />}
+      </Gate>
     </AppState>
   )
 }

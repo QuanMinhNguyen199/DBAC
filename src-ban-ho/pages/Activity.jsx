@@ -5,6 +5,7 @@ import {
   AsOf, Cmp, Empty, FilterChips, FilterSelect, Head, Hbars, Insight, Kpi2, Pager, ResultTag, SearchField, Tile, Tiles, WhoRun, WkDots, rowClick,
 } from '../ui.jsx'
 
+
 const SIZE = 20
 
 export default function Activity({ q }) {

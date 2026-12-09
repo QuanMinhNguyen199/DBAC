@@ -1,7 +1,7 @@
 import { Button, SegmentedControl, Select, TextInput } from '@mantine/core'
 import { A, AGENTS, D, DAY, REASON, RUNS, STEPS, inWindow, rateItem } from '../model.js'
 import { link } from '../router.js'
-import { BigNum, Cmp, Head, Hbars, Insight, Kpi2, Sec, StepNo, Tile, Tiles, Who, WkDots, useApp } from '../ui.jsx'
+import { BackLink, BigNum, Cmp, Head, Hbars, Insight, Kpi2, Sec, StepNo, Tile, Tiles, Who, WkDots, useApp } from '../ui.jsx'
 
 const LINKS = STEPS.slice(0, 4)
 const ROLES = ['Cấp Chuyên viên', 'Cấp Quản lý', 'Cấp Lãnh đạo']
@@ -17,7 +17,7 @@ export default function Onboard({ q }) {
 
   return (
     <>
-      <Head title="Thêm trợ lý" crumb={<><a href="#/assistants">Trợ lý</a> / Thêm trợ lý</>} />
+      <Head title="Thêm trợ lý" back={<BackLink route="assistants">Danh sách trợ lý</BackLink>} />
       <Tiles>
         <Tile title="Onboard 30 ngày" go={['Xem', link('activity', null, { action: 'onboard', range: '30d' })]}>
           <Kpi2 big={<b className="big">{ob30.length}</b>} cmp={<Cmp n={ob30.length} m={obP.length} label="30 ngày trước" />} viz={<WkDots list={ob30} />} />

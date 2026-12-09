@@ -2,7 +2,7 @@ import { useReducer } from 'react'
 import { Button, SegmentedControl, Switch, Table, TextInput, Textarea } from '@mantine/core'
 import { AGENTS, D, DAY, RUNS, byName, inWindow, rank, unitLabel } from '../model.js'
 import { link } from '../router.js'
-import { BigNum, Cmp, Head, Hbars, Insight, Kpi2, Note, Segbar, StatusTag, Tile, Tiles, Who, WkDots, rowClick, useApp } from '../ui.jsx'
+import { BackLink, BigNum, Cmp, Head, Hbars, Insight, Kpi2, Note, Segbar, StatusTag, Tile, Tiles, Who, WkDots, rowClick, useApp } from '../ui.jsx'
 import { aLink } from '../router.js'
 import { AgentsNote } from './Agents.jsx'
 
@@ -150,7 +150,7 @@ export default function Agent({ id, q }) {
   return (
     <>
       <Head title={g.name} sub={`${g.list.length} trợ lý đang chạy`}
-        crumb={<><a href="#/agents">Agent</a> / {g.name}</>}
+        back={<BackLink route="agents">Danh sách Agent</BackLink>}
         acts={<>
           <Button variant="ghost-navy" disabled title="Cần đọc được GitLab">Sửa persona</Button>
           <Button component="a" variant="onnavy" href={link('upgrade', null, { agent: g.id })}>Upgrade</Button>

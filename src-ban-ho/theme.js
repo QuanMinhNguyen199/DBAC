@@ -21,7 +21,7 @@ function variantColorResolver(input) {
     case 'onnavy': return { background: '#FFFFFF', hover: '#D3E0FF', color: 'var(--navy)', hoverColor: 'var(--navy)', border: line('#FFFFFF') }
     case 'ghost-navy': return { background: 'transparent', hover: 'rgba(255,255,255,.1)', color: '#FFFFFF', hoverColor: '#FFFFFF', border: line('rgba(255,255,255,.35)') }
     case 'ghost-danger': return { background: 'transparent', hover: 'rgba(192,38,45,.25)', color: '#FFC2C4', hoverColor: '#FFD9DA', border: line('rgba(255,170,174,.45)') }
-    case 'default': return { background: 'var(--sheet)', hover: '#F6F8FB', color: 'var(--ink)', hoverColor: 'var(--ink)', border: line('var(--rule)') }
+    case 'default': return { background: 'var(--sheet)', hover: 'var(--hover)', color: 'var(--ink)', hoverColor: 'var(--ink)', border: line('var(--rule)') }
     default: return defaultVariantColorsResolver(input)
   }
 }
@@ -36,7 +36,7 @@ export const theme = createTheme({
   defaultRadius: 'md',
   colors: { blue, navy, red, green },
   primaryColor: 'blue',
-  primaryShade: 6,
+  primaryShade: { light: 6, dark: 6 },
   focusRing: 'auto',
   cursorType: 'pointer',
   components: {
@@ -51,18 +51,16 @@ export const theme = createTheme({
   },
 })
 
-export const cssVariablesResolver = () => ({
-  variables: {},
-  light: {
-    '--mantine-color-body': 'var(--desk)',
-    '--mantine-color-text': 'var(--ink)',
-    '--mantine-color-dimmed': 'var(--ink-2)',
-    '--mantine-color-placeholder': 'var(--ink-3)',
-    '--mantine-color-default': 'var(--sheet)',
-    '--mantine-color-default-hover': '#F6F8FB',
-    '--mantine-color-default-color': 'var(--ink)',
-    '--mantine-color-default-border': 'var(--rule)',
-    '--mantine-color-error': 'var(--bad)',
-  },
-  dark: {},
-})
+// Mantine trỏ về token của app.css cho cả hai chế độ; giá trị tối đổi theo [data-mantine-color-scheme="dark"]
+const tokens = {
+  '--mantine-color-body': 'var(--desk)',
+  '--mantine-color-text': 'var(--ink)',
+  '--mantine-color-dimmed': 'var(--ink-2)',
+  '--mantine-color-placeholder': 'var(--ink-3)',
+  '--mantine-color-default': 'var(--sheet)',
+  '--mantine-color-default-hover': 'var(--hover)',
+  '--mantine-color-default-color': 'var(--ink)',
+  '--mantine-color-default-border': 'var(--rule)',
+  '--mantine-color-error': 'var(--bad)',
+}
+export const cssVariablesResolver = () => ({ variables: {}, light: tokens, dark: tokens })

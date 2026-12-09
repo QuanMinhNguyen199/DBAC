@@ -3,10 +3,11 @@ import { A, D, byName, norm, unitLabel } from '../model.js'
 import { aLink, link } from '../router.js'
 import { BigNum, Empty, FilterChips, Head, Hbars, Insight, Pager, SearchField, Segbar, Tag, Tile, Tiles, Who, rowClick, useApp } from '../ui.jsx'
 
-const SIZE = 20
 const cell = v => (v === true ? <Tag kind="ok">Đã có</Tag> : v === false ? <Tag kind="warn">Chưa có</Tag> : <Tag kind="none">Không rõ</Tag>)
 
 /* Khoá riêng: chỉ xem có hay không, không nhập, sửa hoặc lộ giá trị. */
+const SIZE = 20
+
 export default function Keys({ q }) {
   const { act } = useApp()
   const defs = D.key_defs

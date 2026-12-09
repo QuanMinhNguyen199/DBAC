@@ -1,7 +1,7 @@
 import { Button, Table } from '@mantine/core'
 import { DAY, NOW, RUNS, actionLabel, byId, dmhm, dur, inWindow, mask, pct, size, ts, unitLabel } from '../model.js'
 import { backTo, link, unitLink } from '../router.js'
-import { BigNum, Chain, GoIcon, Cmp, DayBars, Empty, Head, Insight, Kpi2, Pager, ResultTag, Tag, Tile, Tiles, useApp, useSelection } from '../ui.jsx'
+import { BackLink, BigNum, Chain, GoIcon, Cmp, DayBars, Empty, Head, Insight, Kpi2, Pager, ResultTag, Tag, Tile, Tiles, useApp, useSelection } from '../ui.jsx'
 
 const PL = { not_synced: ['none', 'Chưa lấy key'], synced: ['warn', 'Có key, chưa vào trợ lý'], applied: ['ok', 'Đã gắn Plane'] }
 const ST_WORD = { active: ['okc', 'Hoạt động'], inactive: ['bad', 'Không hoạt động'], none: ['', 'Chưa có'], starting: ['', 'Đang khởi động'], unknown: ['', 'Chưa rõ'] }
@@ -45,7 +45,7 @@ export default function Assistant({ id, q }) {
   return (
     <>
       <Head title={a.display_name} sub={<><span>{a.id}</span>, <a href={unitLink(a.unit)}>{unitLabel(a.unit)}</a></>} acts={acts}
-        crumb={<><a href="#/assistants">Trợ lý</a> / {a.display_name}</>} />
+        back={<BackLink route="assistants">Danh sách trợ lý</BackLink>} />
       <Tiles>
         <Tile title="Agent" go={a.agent_id ? ['Xem Agent', link('agent', a.agent_id)] : null}>
           <div className="bigrow"><b className={`big txt ${stCls}`}>{stText}</b></div>

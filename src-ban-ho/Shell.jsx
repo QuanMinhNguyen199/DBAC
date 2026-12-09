@@ -1,8 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { Combobox, Menu, TextInput, UnstyledButton, useCombobox } from '@mantine/core'
+import { Button, Combobox, Menu, Popover, SegmentedControl, TextInput, UnstyledButton, useCombobox, useMantineColorScheme } from '@mantine/core'
 import { A, byName, norm } from './model.js'
 import { aLink, link, navLink } from './router.js'
-import { StatusTag } from './ui.jsx'
+import { StatusTag, useApp } from './ui.jsx'
 
 const NAV = [
   ['overview', 'Tổng quan', ['overview']],
@@ -118,17 +118,90 @@ function Search() {
   )
 }
 
+const UserIcon = ({ size = 18 }) => (
+  <svg width={size} height={size} viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round">
+    <circle cx="10" cy="7" r="3.25" /><path d="M3.75 17c.9-3.2 3.3-4.75 6.25-4.75s5.35 1.55 6.25 4.75" />
+  </svg>
+)
+
+/** Hồ sơ trên thanh trên: vai trò, giao diện sáng/tối và Đăng xuất. Có ô điều khiển nên là hộp thoại không chặn (popover), không phải menu.
+    Chưa nối Keycloak nên chưa có tên người dùng. */
+function Profile() {
+  const { signOut } = useApp()
+  const { colorScheme, setColorScheme } = useMantineColorScheme()
+  const [open, setOpen] = useState(false)
+  const btn = useRef(null)
+  return (
+    <Popover opened={open} onChange={setOpen} position="bottom-end" offset={8} width={320} radius="lg" shadow="lg" trapFocus
+      onClose={() => requestAnimationFrame(() => btn.current?.focus())} transitionProps={{ transition: 'pop-top-right', duration: 160 }}>
+      <Popover.Target>
+        <UnstyledButton ref={btn} className="me-btn" aria-label="Hồ sơ và cài đặt" aria-haspopup="dialog" aria-expanded={open} title="Hồ sơ và cài đặt" onClick={() => setOpen(o => !o)}>
+          <UserIcon />
+        </UnstyledButton>
+      </Popover.Target>
+      <Popover.Dropdown className="prof" role="dialog" aria-labelledby="prof-name">
+        <div className="prof-who">
+          <span className="prof-av"><UserIcon size={20} /></span>
+          <div><b id="prof-name">Cán bộ vận hành</b><span>Vai trò Keycloak, chưa nối đăng nhập</span></div>
+        </div>
+        <div className="prof-set">
+          <div className="prof-row">
+            <span id="prof-theme">Giao diện</span>
+            <SegmentedControl className="seg-filter seg-sm" radius="xl" size="xs" aria-labelledby="prof-theme" withItemsBorders={false}
+              data={[{ value: 'light', label: 'Sáng' }, { value: 'dark', label: 'Tối' }]}
+              value={colorScheme === 'dark' ? 'dark' : 'light'} onChange={setColorScheme} />
+          </div>
+        </div>
+        <div className="prof-out">
+          <Button variant="default" fullWidth onClick={() => { setOpen(false); signOut() }}>Đăng xuất</Button>
+        </div>
+      </Popover.Dropdown>
+    </Popover>
+  )
+}
+
+const Mark = ({ size = 26, fill = '#FFFFFF' }) => (
+  <svg width={size} height={size} viewBox="0 0 32 32" aria-hidden="true"><path d="M16 3 4 29h6l6-13.5L22 29h6Z" fill={fill} /><circle cx="16" cy="21.5" r="2.6" fill="#FF5A5F" /></svg>
+)
+
+/** Màn đăng nhập: AOC không giữ mật khẩu, đăng nhập bằng SSO Keycloak của đơn vị.
+    Bản dev chưa nối Keycloak: nút chỉ mở phiên mô phỏng. */
+export function Login() {
+  const { signIn, signedOut } = useApp()
+  const btn = useRef(null)
+  useEffect(() => {
+    const prev = document.title
+    document.title = 'Đăng nhập: AOC'
+    btn.current?.focus()
+    return () => { document.title = prev }
+  }, [])
+  return (
+    <main id="main" className="login">
+      <form className="login-card" onSubmit={e => { e.preventDefault(); signIn() }}>
+        <div className="login-brand"><Mark size={32} fill="currentColor" /><span>AOC</span></div>
+        <div>
+          <h1>Đăng nhập</h1>
+          <p>Dùng tài khoản SSO của đơn vị qua Keycloak. Cần vai trò Cán bộ vận hành.</p>
+        </div>
+        <p className="login-out" role="status">{signedOut ? 'Đã đăng xuất. Đăng nhập lại để tiếp tục.' : ''}</p>
+        <Button ref={btn} type="submit" size="md" fullWidth>Đăng nhập qua Keycloak</Button>
+        <p className="login-note">Bản dev: nút này chưa gọi Keycloak, chỉ mở phiên mô phỏng trong tab này</p>
+      </form>
+    </main>
+  )
+}
+
 export function Topbar({ route }) {
   return (
     <header className="top">
       <a className="brand" href={link('overview')} aria-label="AOC, về Tổng quan">
-        <svg width="26" height="26" viewBox="0 0 32 32" aria-hidden="true"><path d="M16 3 4 29h6l6-13.5L22 29h6Z" fill="#FFFFFF" /><circle cx="16" cy="21.5" r="2.6" fill="#FF5A5F" /></svg>
+        <Mark />
         <span>AOC</span>
       </a>
       <Nav route={route} />
       <Search />
-      {window.AOC?.demo ? <div className="me" title="Tên, tài khoản, email và địa chỉ đều là giả">Dữ liệu minh họa</div>
-        : <div className="me" title="Vai trò Keycloak">Cán bộ vận hành</div>}
+      {window.AOC?.demo && <div className="me" title="Tên, tài khoản, email và địa chỉ đều là giả">Dữ liệu minh họa</div>}
+      <Profile />
     </header>
   )
 }

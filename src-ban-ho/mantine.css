@@ -58,22 +58,22 @@
     white-space: nowrap; transition: color var(--dur-fast) var(--ease-out); }
   .seg-filter .mantine-SegmentedControl-label:hover { color: var(--ink); }
   .seg-filter .mantine-SegmentedControl-label[data-active], .seg-filter .mantine-SegmentedControl-label[data-active]:hover { color: #fff; }
-  .seg-filter .mantine-SegmentedControl-indicator { background: var(--navy); box-shadow: none; }
+  .seg-filter .mantine-SegmentedControl-indicator { background: var(--solid); box-shadow: none; }
   .seg-filter .mantine-SegmentedControl-input:focus-visible + .mantine-SegmentedControl-label { outline: 2px solid var(--blue); outline-offset: 2px; border-radius: 999px; }
   .kchip { display: inline-flex; align-items: center; gap: 8px; min-height: 2rem; padding: 0 12px; margin: 0 0 12px; border-radius: 999px;
-    background: var(--navy); color: #fff; font-weight: 500; font-size: 0.9375rem; }
+    background: var(--solid); color: #fff; font-weight: 500; font-size: 0.9375rem; }
   .kchip:hover { text-decoration: none; background: var(--navy-2); }
   .kchip .x { position: relative; width: 10px; height: 10px; }
   .kchip .x::before, .kchip .x::after { content: ""; position: absolute; left: 4px; top: -1px; width: 1.5px; height: 12px; background: currentColor; transform: rotate(45deg); }
   .kchip .x::after { transform: rotate(-45deg); }
   .filters .f-search { width: 280px; }
-  .card .mantine-Input-input, .bx .mantine-Input-input { border-color: #7B8798; font-size: 0.9375rem; }
+  .card .mantine-Input-input, .bx .mantine-Input-input { border-color: var(--field-line); font-size: 0.9375rem; }
   .card .mantine-Input-input:hover { border-color: var(--ink-2); }
   .card .mantine-Input-input:focus { border-color: var(--blue); }
   /* Mọi lớp nổi Mantine (Select, Combobox, Menu, Popover) dùng chung .mantine-Popover-dropdown.
      Danh sách thả xuống nằm đè lên card và bảng cùng nền trắng: viền cùng màu viền ô nhập (#7B8798, >=3:1 trên trắng)
      và bóng đậm, gần, để mép lớp nổi đọc được ngay cả khi rơi lên dòng bảng. */
-  .mantine-Popover-dropdown { border: 1px solid #C3CCDA; border-radius: 12px; padding: 4px; background: #fff;
+  .mantine-Popover-dropdown { border: 1px solid var(--pop-line); border-radius: 12px; padding: 4px; background: var(--sheet);
     box-shadow: 0 1px 2px rgba(18,48,90,.08), 0 14px 32px -10px rgba(18,48,90,.34); }
   .mantine-Combobox-options, .mantine-Select-options { display: grid; gap: 2px; }
   .mantine-Combobox-option, .mantine-Select-option, .mantine-Menu-item { display: flex; align-items: center; gap: 8px; min-height: 2.25rem;
@@ -81,7 +81,7 @@
   /* nền xanh nhạt chỉ cho dòng đang trỏ (chuột hoặc bàn phím); dòng đã chọn chỉ có chữ cobalt đậm + dấu tích,
      nên hai trạng thái không lẫn nhau */
   .mantine-Combobox-option:hover, .mantine-Select-option:hover, .mantine-Menu-item:hover,
-  .mantine-Combobox-option[data-combobox-selected], .mantine-Select-option[data-combobox-selected], .mantine-Menu-item[data-hovered] { background: #EAF0FD; }
+  .mantine-Combobox-option[data-combobox-selected], .mantine-Select-option[data-combobox-selected], .mantine-Menu-item[data-hovered] { background: var(--opt-hover); }
   .mantine-Combobox-option[data-checked], .mantine-Select-option[data-checked] { color: var(--blue); font-weight: 600; }
   .mantine-Select-option[data-checked] svg, .mantine-Combobox-option[data-checked] svg { color: var(--blue); opacity: 1; }
   .mantine-Select-dropdown .mantine-ScrollArea-scrollbar { width: 6px; padding: 2px; }
@@ -93,11 +93,11 @@
 
   /* ---------- bảng ---------- */
   .t tbody tr.rowlink { cursor: pointer; }
-  .t tbody tr.rowlink:hover td { background: #F6F8FB; }
+  .t tbody tr.rowlink:hover td { background: var(--hover); }
   .t tbody tr.sel td, .t tbody tr.sel:hover td { background: var(--blue-50); }
   .t td, .t th { transition: background-color var(--dur-fast) var(--ease-out); }
   .pager { gap: 16px; }
-  .pager .mantine-Pagination-control[data-active] { background: var(--navy); border-color: var(--navy); }
+  .pager .mantine-Pagination-control[data-active] { background: var(--solid); border-color: var(--solid); }
 
   /* ---------- thẻ bấm được cả thẻ: link ở tiêu đề, ::after phủ cả thẻ ---------- */
   /* icon mũi tên tròn ở đầu thẻ, đầu mục */
@@ -160,8 +160,8 @@
 
   /* ---------- dòng bấm để chọn (Upgrade, Plane) ---------- */
   .t tbody tr.rowpick { cursor: pointer; }
-  .t tbody tr.rowpick:hover td { background: #F6F8FB; }
-  .t tbody tr.rowpick.sel:hover td { background: #E1E8F7; }
+  .t tbody tr.rowpick:hover td { background: var(--hover); }
+  .t tbody tr.rowpick.sel:hover td { background: var(--sel-hover); }
 
   /* ---------- nút trên dải navy khi chưa dùng được ---------- */
   .head .mantine-Button-root:disabled, .head .mantine-Button-root[data-disabled], .selbar .mantine-Button-root:disabled {
@@ -207,7 +207,7 @@
   .toast { position: static; opacity: 1; transform: none; pointer-events: auto; transition: none; }
 
   @media (max-width: 900px) {
-    .top .search { order: 2; flex: 1 1 auto; }
+    .top .search { order: 2; flex: 1 1 0; min-width: 0; } .top .me-btn { order: 2; }
     .filters .f-search { width: 100%; }
     .toast-zone { left: 16px; right: 16px; bottom: 72px; }
   }
