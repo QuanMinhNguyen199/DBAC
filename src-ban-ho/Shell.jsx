@@ -127,7 +127,8 @@ export function Topbar({ route }) {
       </a>
       <Nav route={route} />
       <Search />
-      <div className="me" title="Vai trò Keycloak">Cán bộ vận hành</div>
+      {window.AOC?.demo ? <div className="me" title="Tên, tài khoản, email và địa chỉ đều là giả">Dữ liệu minh họa</div>
+        : <div className="me" title="Vai trò Keycloak">Cán bộ vận hành</div>}
     </header>
   )
 }
