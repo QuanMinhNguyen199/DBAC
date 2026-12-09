@@ -657,7 +657,13 @@ p.bad, .small.bad { color: var(--bad); }
 .login-out { margin: 0; color: var(--ink); font-size: 0.9375rem; }
 .login-out:empty { display: none; }
 .login-note { margin: 0; padding-top: 16px; border-top: 1px solid var(--rule); font-size: 0.875rem; color: var(--ink-2); }
-.prof-out { padding: 0 20px 16px; }
+.prof-out { padding: 8px; border-top: 1px solid var(--rule); }
+/* đăng xuất: một dòng hành động yên, không phải nút to ngang hàng nội dung; bo 8 = 16 của hộp trừ lề 8 */
+.prof-act { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 40px; padding: 0 12px; border-radius: 8px; color: var(--ink); font-size: 0.9375rem;
+  transition: background-color var(--dur-fast) var(--ease-out); }
+.prof-act svg { color: var(--ink-2); }
+.prof-act:hover { background: var(--hover); }
+.prof-act:focus-visible { outline: 2px solid var(--blue); outline-offset: -2px; }
 
 /* hồ sơ: nút tròn trên thanh navy, hộp cài đặt trắng */
 .me-btn { flex: none; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; color: #fff; background: rgba(255,255,255,.1);
@@ -667,11 +673,18 @@ p.bad, .small.bad { color: var(--bad); }
 .prof-who { display: flex; align-items: center; gap: 12px; padding: 16px 20px; border-bottom: 1px solid var(--rule); }
 .prof-av { display: grid; place-items: center; flex: none; width: 40px; height: 40px; border-radius: 50%; background: var(--blue-50); color: var(--blue); }
 .prof-who b { display: block; font-weight: 600; }
-.prof-who span { display: block; font-size: 0.875rem; color: var(--ink-2); }
+.prof-who div span { display: block; font-size: 0.875rem; color: var(--ink-2); }
 .prof-set { padding: 16px 20px; }
-.prof-row { display: grid; gap: 8px; font-size: 0.9375rem; }
-.prof-row .seg-filter { margin: 0; }
-.seg-filter.seg-sm .mantine-SegmentedControl-label { min-height: 1.75rem; padding: 0 12px; font-size: 0.875rem; }
+.prof-row { display: grid; gap: 8px; }
+.prof-row > span { font-size: 0.875rem; font-weight: 500; color: var(--ink-2); }
+/* chọn giao diện: rãnh lõm, mục chọn dùng màu chọn chung của app (--solid, chữ trắng) như nhóm lọc, phân trang; ba cột bằng nhau */
+.seg-theme { padding: 4px; border-radius: 10px; background: var(--soft); box-shadow: inset 0 0 0 1px var(--rule); }
+.seg-theme .mantine-SegmentedControl-control::before { display: none; }
+.seg-theme .mantine-SegmentedControl-label { min-height: 2rem; display: flex; align-items: center; justify-content: center; padding: 0 4px; font-size: 0.875rem; font-weight: 500; color: var(--ink-2); white-space: nowrap; }
+.seg-theme .mantine-SegmentedControl-label:hover { color: var(--ink); }
+.seg-theme .mantine-SegmentedControl-label[data-active], .seg-theme .mantine-SegmentedControl-label[data-active]:hover { color: #fff; }
+.seg-theme .mantine-SegmentedControl-indicator { border-radius: 6px; background: var(--solid); box-shadow: none; }
+.seg-theme .mantine-SegmentedControl-input:focus-visible + .mantine-SegmentedControl-label { outline: 2px solid var(--blue); outline-offset: -2px; border-radius: 6px; }
 
 
 /* dòng đang chờ Upgrade ở bảng Trợ lý (và dòng đã chọn ở Upgrade): nền xanh nhạt + gạch dọc cobalt bên trái,

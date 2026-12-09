@@ -131,9 +131,10 @@ function Profile() {
   const { colorScheme, setColorScheme } = useMantineColorScheme()
   const [open, setOpen] = useState(false)
   const btn = useRef(null)
+  // mở bằng mờ dần + trượt nhẹ, không phóng to: SegmentedControl đo vị trí lúc hộp còn đang co nên mục chọn bị hẹp
   return (
-    <Popover opened={open} onChange={setOpen} position="bottom-end" offset={8} width={320} radius="lg" shadow="lg" trapFocus
-      onClose={() => requestAnimationFrame(() => btn.current?.focus())} transitionProps={{ transition: 'pop-top-right', duration: 160 }}>
+    <Popover opened={open} onChange={setOpen} position="bottom-end" offset={8} width={344} radius="lg" shadow="lg" trapFocus
+      onClose={() => requestAnimationFrame(() => btn.current?.focus())} transitionProps={{ transition: 'fade-down', duration: 160 }}>
       <Popover.Target>
         <UnstyledButton ref={btn} className="me-btn" aria-label="Hồ sơ và cài đặt" aria-haspopup="dialog" aria-expanded={open} title="Hồ sơ và cài đặt" onClick={() => setOpen(o => !o)}>
           <UserIcon />
@@ -142,18 +143,21 @@ function Profile() {
       <Popover.Dropdown className="prof" role="dialog" aria-labelledby="prof-name">
         <div className="prof-who">
           <span className="prof-av"><UserIcon size={20} /></span>
-          <div><b id="prof-name">Cán bộ vận hành</b><span>Vai trò Keycloak, chưa nối đăng nhập</span></div>
+          <div><b id="prof-name">Cán bộ vận hành</b><span>Bản dev, chưa nối Keycloak</span></div>
         </div>
         <div className="prof-set">
           <div className="prof-row">
             <span id="prof-theme">Giao diện</span>
-            <SegmentedControl className="seg-filter seg-sm" radius="xl" size="xs" fullWidth aria-labelledby="prof-theme" withItemsBorders={false}
+            <SegmentedControl className="seg-theme" radius="md" size="sm" fullWidth aria-labelledby="prof-theme" withItemsBorders={false}
               data={[{ value: 'light', label: 'Sáng' }, { value: 'dark', label: 'Tối' }, { value: 'auto', label: 'Theo hệ thống' }]}
               value={colorScheme} onChange={setColorScheme} />
           </div>
         </div>
         <div className="prof-out">
-          <Button variant="default" fullWidth onClick={() => { setOpen(false); signOut() }}>Đăng xuất</Button>
+          <UnstyledButton className="prof-act" onClick={() => { setOpen(false); signOut() }}>
+            <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><path d="M6 2.75H3.75a1 1 0 0 0-1 1v8.5a1 1 0 0 0 1 1H6M10.5 11 13.5 8l-3-3M13.25 8H6.5" /></svg>
+            Đăng xuất
+          </UnstyledButton>
         </div>
       </Popover.Dropdown>
     </Popover>

@@ -225,6 +225,8 @@
     /* card tách khỏi nền bằng bước sáng (#19191C trên #111113), không bóng */
     .card, .bx, .login-card { box-shadow: 0 0 0 1px var(--rule); }
     /* thanh chờ Upgrade nổi trên bảng: nền cao hơn mặt bảng một bậc + viền sáng + bóng đậm để không hoà vào phía sau */
+    .prof-av { background: var(--solid); }
+    .seg-theme .mantine-SegmentedControl-indicator { box-shadow: inset 0 0 0 1px var(--sel-ring); }
     .uptray { background: var(--navy-2); box-shadow: 0 0 0 1px var(--pop-line), 0 -8px 24px rgba(0,0,0,.45), 0 16px 40px -10px rgba(0,0,0,.7); }
     .b-ins { box-shadow: none; }
     .bx.linked:hover { box-shadow: 0 0 0 1px var(--field-line); }
