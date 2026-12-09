@@ -46,7 +46,15 @@ export default function App() {
   const key = `${route}/${r.id || ''}`
   const last = useRef(key)
   // cuộn lên đầu trước khi trình duyệt vẽ màn mới, tránh một khung hình màn mới ở vị trí cuộn cũ
-  useLayoutEffect(() => { if (last.current !== key) { window.scrollTo(0, r.id ? 0 : takeRestore(route)); last.current = key } }, [key])
+  useLayoutEffect(() => {
+    if (last.current === key) return
+    last.current = key
+    const y = r.id ? 0 : takeRestore(route)
+    if (y !== 'list') { window.scrollTo(0, y); return }
+    // đầu bảng danh sách nằm ngay dưới thanh menu dính trên cùng
+    const card = document.querySelector('main .t')?.closest('.card'), bar = document.querySelector('.top')
+    window.scrollTo(0, card ? card.getBoundingClientRect().top + window.scrollY - (bar?.offsetHeight || 0) - 12 : 0)
+  }, [key])
   // ghi vị trí cuộn của trang cấp một; bỏ qua sự kiện cuộn khi URL đã sang màn khác (trình duyệt kẹp cuộn lúc đổi trang)
   useEffect(() => {
     if (r.id) return

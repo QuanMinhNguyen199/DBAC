@@ -11,6 +11,8 @@ const Chev = h('svg', { className: 'sel-chev', width: 16, height: 16, viewBox: '
 const blue = ['#ECF1FD', '#DCE5FC', '#C3D2F9', '#A3B9F4', '#7E9BEE', '#5B7FE6', '#1F4FD8', '#1942B8', '#14369A', '#0F2A78']
 const navy = ['#EEF1F6', '#DCE2EC', '#B9C5D9', '#8FA2C0', '#5E77A0', '#36507E', '#12305A', '#0E2649', '#0A1C37', '#061226']
 const red = ['#FCEBEC', '#F7D5D7', '#EDB0B3', '#E2858A', '#D65A61', '#CB3C43', '#C0262D', '#A11F25', '#82191E', '#631317']
+// Dải xám trung tính cho chế độ tối của Mantine (ô nhập, viền, chữ mặc định): khớp token tối trong app.css
+const dark = ['#F0F0F3', '#ACACB8', '#85858F', '#6E6E78', '#45454D', '#34343B', '#29292E', '#222226', '#19191C', '#111113']
 const green = ['#E5F3EE', '#CBE7DD', '#9ED0BE', '#6DB79C', '#3F9E7C', '#1F8B67', '#0E7A5A', '#0B664B', '#08513B', '#063D2C']
 
 /* Variant riêng cho nút đặt trên dải navy (đầu trang, thanh đã chọn, thẻ Nhận định).
@@ -18,10 +20,13 @@ const green = ['#E5F3EE', '#CBE7DD', '#9ED0BE', '#6DB79C', '#3F9E7C', '#1F8B67',
 function variantColorResolver(input) {
   const line = c => `${rem(1)} solid ${c}`
   switch (input.variant) {
-    case 'onnavy': return { background: '#FFFFFF', hover: '#D3E0FF', color: 'var(--navy)', hoverColor: 'var(--navy)', border: line('#FFFFFF') }
+    case 'onnavy': return { background: 'var(--onnavy-bg)', hover: 'var(--onnavy-hover)', color: 'var(--navy)', hoverColor: 'var(--navy)', border: line('#FFFFFF') }
     case 'ghost-navy': return { background: 'transparent', hover: 'rgba(255,255,255,.1)', color: '#FFFFFF', hoverColor: '#FFFFFF', border: line('rgba(255,255,255,.35)') }
     case 'ghost-danger': return { background: 'transparent', hover: 'rgba(192,38,45,.25)', color: '#FFC2C4', hoverColor: '#FFD9DA', border: line('rgba(255,170,174,.45)') }
     case 'default': return { background: 'var(--sheet)', hover: 'var(--hover)', color: 'var(--ink)', hoverColor: 'var(--ink)', border: line('var(--rule)') }
+    // nút chính màu primary: lấy từ token để chế độ tối dùng nền #93B3FF chữ tối
+    case 'filled': if (!input.color || input.color === 'blue') return { background: 'var(--btn-pri)', hover: 'var(--btn-pri-hover)', color: 'var(--btn-pri-ink)', hoverColor: 'var(--btn-pri-ink)', border: line('transparent') }
+      return defaultVariantColorsResolver(input)
     default: return defaultVariantColorsResolver(input)
   }
 }
@@ -34,7 +39,7 @@ export const theme = createTheme({
   fontSizes: { xs: rem(14), sm: rem(15), md: rem(16), lg: rem(17), xl: rem(18) },
   radius: { xs: rem(4), sm: rem(6), md: rem(8), lg: rem(12), xl: rem(14) },
   defaultRadius: 'md',
-  colors: { blue, navy, red, green },
+  colors: { blue, navy, red, green, dark },
   primaryColor: 'blue',
   primaryShade: { light: 6, dark: 6 },
   focusRing: 'auto',
@@ -62,5 +67,9 @@ const tokens = {
   '--mantine-color-default-color': 'var(--ink)',
   '--mantine-color-default-border': 'var(--rule)',
   '--mantine-color-error': 'var(--bad)',
+  // nút chính, checkbox đã chọn khi không truyền color/variant: Mantine dùng primary-filled, nên trỏ về token nút chính
+  '--mantine-primary-color-filled': 'var(--btn-pri)',
+  '--mantine-primary-color-filled-hover': 'var(--btn-pri-hover)',
+  '--mantine-primary-color-contrast': 'var(--btn-pri-ink)',
 }
 export const cssVariablesResolver = () => ({ variables: {}, light: tokens, dark: tokens })

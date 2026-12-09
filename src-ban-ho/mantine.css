@@ -73,7 +73,7 @@
   /* Mọi lớp nổi Mantine (Select, Combobox, Menu, Popover) dùng chung .mantine-Popover-dropdown.
      Danh sách thả xuống nằm đè lên card và bảng cùng nền trắng: viền cùng màu viền ô nhập (#7B8798, >=3:1 trên trắng)
      và bóng đậm, gần, để mép lớp nổi đọc được ngay cả khi rơi lên dòng bảng. */
-  .mantine-Popover-dropdown { border: 1px solid var(--pop-line); border-radius: 12px; padding: 4px; background: var(--sheet);
+  .mantine-Popover-dropdown { border: 1px solid var(--pop-line); border-radius: 12px; padding: 4px; background: var(--pop-bg);
     box-shadow: 0 1px 2px rgba(18,48,90,.08), 0 14px 32px -10px rgba(18,48,90,.34); }
   .mantine-Combobox-options, .mantine-Select-options { display: grid; gap: 2px; }
   .mantine-Combobox-option, .mantine-Select-option, .mantine-Menu-item { display: flex; align-items: center; gap: 8px; min-height: 2.25rem;
@@ -181,7 +181,7 @@
   /* nút mở rộng dòng MCP: trông như chữ trong ô, có vòng focus */
   .rowbtn { padding: 0; border: 0; background: none; font: inherit; color: inherit; text-align: left; cursor: pointer; }
   .rowbtn:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; border-radius: 4px; }
-  .rowbtn b { font-weight: 500; }
+  .rowbtn b { font-weight: 600; } /* tên MCP là định danh của dòng, cùng kiểu với tên trợ lý, Agent */
 
   /* ---------- Upgrade ---------- */
   .upgrid .step .cb .mantine-Select-root { max-width: 520px; }
@@ -210,5 +210,44 @@
     .top .search { order: 2; flex: 1 1 0; min-width: 0; } .top .me-btn { order: 2; }
     .filters .f-search { width: 100%; }
     .toast-zone { left: 16px; right: 16px; bottom: 72px; }
+  }
+
+  /* ---------- chữ trong bảng: ba kiểu cho thân bảng, một kiểu cho tiêu đề ----------
+     tiêu đề 14/500 phụ (kể cả cột có nút sắp xếp: nút không tự mang cỡ chữ 16 của Mantine);
+     định danh (tên trợ lý, Agent, MCP) 16/600; nội dung 16/400, kể cả nhãn trạng thái, % bộ nhớ, tên thao tác;
+     dòng phụ (tài khoản, phòng ban, thời gian) 14/400. Màu trạng thái và chấm vẫn giữ nghĩa, không cần đậm thêm. */
+  .t th .sorth { font: inherit; }
+  .t td .tag, .t td .mem b, .t td .w5 { font-size: 1rem; font-weight: 400; }
+  .t td .who b, .t td b.id { font-weight: 600; }
+
+  /* ---------- chế độ tối: chỗ không đi theo token được ---------- */
+  [data-mantine-color-scheme="dark"] {
+    /* card tách khỏi nền bằng bước sáng (#19191C trên #111113), không bóng */
+    .card, .bx, .login-card { box-shadow: 0 0 0 1px var(--rule); }
+    /* thanh chờ Upgrade nổi trên bảng: nền cao hơn mặt bảng một bậc + viền sáng + bóng đậm để không hoà vào phía sau */
+    .uptray { background: var(--navy-2); box-shadow: 0 0 0 1px var(--pop-line), 0 -8px 24px rgba(0,0,0,.45), 0 16px 40px -10px rgba(0,0,0,.7); }
+    .b-ins { box-shadow: none; }
+    .bx.linked:hover { box-shadow: 0 0 0 1px var(--field-line); }
+    .b-ins.linked:hover { box-shadow: inset 0 0 0 1px rgba(255,255,255,.3); }
+    .top { border-bottom-color: rgba(255,255,255,.06); }
+    /* toast nằm trên nền trang cùng màu dải tiêu đề: dùng màu menu nổi + viền để không chìm */
+    .toast { background: var(--pop-bg); color: var(--ink); border: 1px solid var(--pop-line); }
+    .toast code { color: var(--info-ink); }
+    /* mục đang chọn: nền xanh trầm + viền #93B3FF (dấu hiệu thứ hai ngoài màu nền) */
+    .seg-filter .mantine-SegmentedControl-indicator, .pager .mantine-Pagination-control[data-active], .chip.on, .kchip { box-shadow: inset 0 0 0 1px var(--sel-ring); }
+    .nav-ind { background: var(--blue); }
+    .seg-dark .mantine-SegmentedControl-indicator { background: var(--solid); box-shadow: inset 0 0 0 1px var(--sel-ring); }
+    .seg-dark .mantine-SegmentedControl-label[data-active], .seg-dark .mantine-SegmentedControl-label[data-active]:hover { color: #fff; }
+    /* ô nhập và checkbox: viền control riêng (>=3:1), không dùng viền phân vùng */
+    .mantine-Input-input { border-color: var(--field-line); background: var(--sheet); }
+    .search .mantine-Input-input { border: 0; background: rgba(255,255,255,.08); }
+    .search:focus-within .mantine-Input-input { background: var(--pop-bg); }
+    .mantine-Input-input:disabled, .mantine-Input-input[data-disabled] { border-color: var(--rule); background: var(--rule-2); color: var(--ink-2); opacity: 1; }
+    .mantine-Checkbox-input { border-color: var(--field-line); background: var(--sheet); }
+    .mantine-Checkbox-input:checked { border-color: var(--blue); background: var(--blue); }
+    .mantine-Checkbox-icon { color: var(--btn-pri-ink); }
+    .mantine-Tooltip-tooltip { background: var(--pop-bg); color: var(--ink); border: 1px solid var(--pop-line); }
+    .ilink { background: var(--btn-pri); color: var(--btn-pri-ink); border-color: var(--btn-pri); }
+    .b-ins.linked:hover .ilink { background: var(--btn-pri-hover); }
   }
 }

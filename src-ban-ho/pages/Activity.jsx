@@ -1,6 +1,6 @@
 import { Checkbox, Table } from '@mantine/core'
 import { RANGES, RUNS, actionLabel, byId, dmhm, inWindow, norm, rateItem, ts, unitLabel, NOW } from '../model.js'
-import { link, setParam, withParams } from '../router.js'
+import { link, setParam } from '../router.js'
 import {
   AsOf, Cmp, Empty, FilterChips, FilterSelect, Head, Hbars, Insight, Kpi2, Pager, ResultTag, SearchField, Tile, Tiles, WhoRun, WkDots, rowClick,
 } from '../ui.jsx'
@@ -21,7 +21,19 @@ export default function Activity({ q }) {
   const failL = inWin.filter(r => r.result === 'failed')
   const P = { '24h': 1, '7d': 7, '30d': 30 }[range] || 0, plabel = P === 1 ? '24 giờ trước' : `${P} ngày trước`
   const prevW = P ? inWindow(RUNS, win, 2 * win) : null
+  // link từ thẻ số liệu mở đúng tập mà thẻ đếm: chỉ giữ khoảng thời gian, bỏ bộ lọc đang có (nếu giữ, bấm thẻ này sau thẻ kia sẽ ra cùng một bộ lọc)
+  const view = extra => link('activity', null, { range: q.get('range') || '', ...extra })
   const byA = {}; inWin.forEach(r => (byA[r.action] = (byA[r.action] || 0) + 1))
+  // Ô Thất bại đã có tổng số và link lọc thất bại: nhận định chỉ ra thao tác thất bại nhiều nhất, so trên số lần chạy của chính thao tác đó
+  const failBy = {}; failL.forEach(r => (failBy[r.action] = (failBy[r.action] || 0) + 1))
+  const worst = Object.entries(failBy).sort((x, y) => y[1] - x[1] || y[1] / byA[y[0]] - x[1] / byA[x[0]])[0]
+  const insight = rateItem(inWin, prevW, plabel, null)
+  if (insight && worst) {
+    const [k, n] = worst, name = actionLabel(k)
+    const only = Object.keys(failBy).length === 1
+    insight.sub = only ? `Chỉ ${name} có thất bại: ${n} trong ${byA[k]} lần chạy.` : `Thất bại nhiều nhất ở ${name}: ${n} trong ${byA[k]} lần chạy.`
+    insight.cta = [`Xem ${name} thất bại`, view({ result: 'failed', action: k })]
+  }
 
   return (
     <>
@@ -30,14 +42,14 @@ export default function Activity({ q }) {
         <Tile title="Thao tác">
           <Kpi2 big={<b className="big">{inWin.length}</b>} cmp={P ? <Cmp n={inWin.length} m={prevW.length} label={plabel} /> : null} viz={<WkDots list={inWin} />} />
         </Tile>
-        <Tile title="Thất bại" go={['Xem', withParams({ result: 'failed' })]}>
+        <Tile title="Thất bại" go={['Xem', view({ result: 'failed' })]}>
           <Kpi2 big={<b className={`big${failL.length ? ' bad' : ''}`}>{failL.length}</b>}
             cmp={P ? <Cmp n={failL.length} m={prevW.filter(r => r.result === 'failed').length} lowerBetter label={plabel} /> : null} viz={<WkDots list={failL} red />} />
         </Tile>
         <Tile title="Theo loại thao tác">
-          <Hbars rows={Object.entries(byA).sort((x, y) => y[1] - x[1]).slice(0, 5).map(([k, n]) => [actionLabel(k), n, withParams({ action: k })])} />
+          <Hbars rows={Object.entries(byA).sort((x, y) => y[1] - x[1]).slice(0, 5).map(([k, n]) => [actionLabel(k), n, view({ action: k })])} />
         </Tile>
-        <Insight key={range} items={[rateItem(inWin, prevW, plabel, withParams({ result: 'failed' }))]} />
+        <Insight key={range} items={[insight]} />
       </Tiles>
 
       <section className="card">

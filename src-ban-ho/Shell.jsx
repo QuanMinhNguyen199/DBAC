@@ -147,9 +147,9 @@ function Profile() {
         <div className="prof-set">
           <div className="prof-row">
             <span id="prof-theme">Giao diện</span>
-            <SegmentedControl className="seg-filter seg-sm" radius="xl" size="xs" aria-labelledby="prof-theme" withItemsBorders={false}
-              data={[{ value: 'light', label: 'Sáng' }, { value: 'dark', label: 'Tối' }]}
-              value={colorScheme === 'dark' ? 'dark' : 'light'} onChange={setColorScheme} />
+            <SegmentedControl className="seg-filter seg-sm" radius="xl" size="xs" fullWidth aria-labelledby="prof-theme" withItemsBorders={false}
+              data={[{ value: 'light', label: 'Sáng' }, { value: 'dark', label: 'Tối' }, { value: 'auto', label: 'Theo hệ thống' }]}
+              value={colorScheme} onChange={setColorScheme} />
           </div>
         </div>
         <div className="prof-out">

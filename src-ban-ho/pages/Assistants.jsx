@@ -19,6 +19,11 @@ export default function Assistants({ q }) {
     const [get, first] = SORTS[sortQ.replace('-', '')], dir = (sortQ[0] === '-' ? -1 : 1) * first
     list.sort((x, y) => { const vx = get(x), vy = get(y); return vx == null || vy == null ? (vx == null) - (vy == null) : (vx - vy) * dir })
   }
+  // trợ lý đang chờ Upgrade lên đầu danh sách (mới thêm đứng trước, cùng thứ tự với thanh dưới), chỉ trong phạm vi bộ lọc hiện tại;
+  // phần còn lại giữ thứ tự sắp xếp đang chọn. Bỏ khỏi danh sách chờ thì trở về chỗ cũ.
+  const queue = [...upSel].reverse()
+  const qRank = id => { const i = queue.indexOf(id); return i < 0 ? Infinity : i }
+  if (queue.length) list.sort((x, y) => (qRank(x.id) - qRank(y.id)) || 0)
   const pages = Math.max(1, Math.ceil(list.length / SIZE))
   const page = Math.min(Math.max(1, +q.get('page') || 1), pages)
   const rows = list.slice((page - 1) * SIZE, page * SIZE)

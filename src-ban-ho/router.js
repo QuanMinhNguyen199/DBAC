@@ -15,13 +15,20 @@ const lastQuery = new Map()
 export const rememberQuery = (route, q) => lastQuery.set(route, q.toString())
 export const navLink = route => { const s = lastQuery.get(route); return `#/${route}${s ? '?' + s : ''}` }
 
-/* Vị trí cuộn của trang cấp một, chỉ khôi phục khi quay về bằng backTo (vd thêm vào Upgrade từ chi tiết):
+/* Vị trí cuộn của trang cấp một, chỉ khôi phục khi quay về bằng backTo (nút quay lại danh sách ở màn chi tiết):
    người vận hành về đúng chỗ đang duyệt trong danh sách. Menu và link thường vẫn mở ở đầu trang. */
 const lastScroll = new Map()
 let restoreNext = null
 export const saveScroll = (route, y) => lastScroll.set(route, y)
 export const backTo = route => { restoreNext = route; location.hash = navLink(route) }
-export const takeRestore = route => { const y = restoreNext === route ? lastScroll.get(route) || 0 : 0; restoreNext = null; return y }
+export const takeRestore = route => { const y = restoreNext === route ? (toList ? 'list' : lastScroll.get(route) || 0) : 0; restoreNext = null; toList = false; return y }
+/** Về đầu bảng danh sách (không phải đầu trang: phía trên còn các thẻ số liệu), giữ bộ lọc nhưng bỏ số trang.
+    Dùng sau khi thêm vào Upgrade: người vừa thêm được ghim lên dòng đầu trang 1 nên thấy ngay. */
+let toList = false
+export const listTop = route => {
+  const q = new URLSearchParams(lastQuery.get(route) || ''); q.delete('page'); const s = q.toString()
+  restoreNext = route; toList = true; location.hash = `#/${route}${s ? '?' + s : ''}`
+}
 
 export function link(route, id, params) {
   const q = new URLSearchParams()

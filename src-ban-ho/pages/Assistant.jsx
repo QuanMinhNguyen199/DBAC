@@ -1,6 +1,6 @@
 import { Button, Table } from '@mantine/core'
 import { DAY, NOW, RUNS, actionLabel, byId, dmhm, dur, inWindow, mask, pct, size, ts, unitLabel } from '../model.js'
-import { backTo, link, unitLink } from '../router.js'
+import { link, listTop, unitLink } from '../router.js'
 import { BackLink, BigNum, Chain, GoIcon, Cmp, DayBars, Empty, Head, Insight, Kpi2, Pager, ResultTag, Tag, Tile, Tiles, useApp, useSelection } from '../ui.jsx'
 
 const PL = { not_synced: ['none', 'Chưa lấy key'], synced: ['warn', 'Có key, chưa vào trợ lý'], applied: ['ok', 'Đã gắn Plane'] }
@@ -35,7 +35,7 @@ export default function Assistant({ id, q }) {
     <>
       <Button variant="onnavy" title="Dựng lại Agent với phiên bản đang chạy" onClick={() => act(repair)}>Repair</Button>
       {/* thêm vào danh sách chờ (thanh dưới đáy) để chọn tiếp trợ lý khác rồi mới sang Upgrade; độ rộng cố định để các nút không xê dịch khi đổi chữ */}
-      <Button variant="ghost-navy" className="upq" aria-pressed={queued} onClick={() => { if (queued) toggleQ([a.id], false); else { toggleQ([a.id], true); backTo('assistants') } }}
+      <Button variant="ghost-navy" className="upq" aria-pressed={queued} onClick={() => { if (queued) toggleQ([a.id], false); else { toggleQ([a.id], true); listTop('assistants') } }}
         title={queued ? 'Đang trong danh sách chờ Upgrade, bấm để bỏ ra' : 'Thêm vào danh sách chờ Upgrade rồi quay lại danh sách Trợ lý'}>
         {queued ? 'Bỏ khỏi Upgrade' : 'Thêm vào Upgrade'}</Button>
       <Button variant="ghost-danger" title="Agent được xoá và tạo lại, trợ lý tạm gián đoạn. Bộ nhớ dài hạn vẫn giữ nguyên." onClick={() => act(`POST /openclaw/ops: reset_openclaw ${a.id}`)}>Reset</Button>

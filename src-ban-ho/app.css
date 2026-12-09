@@ -29,33 +29,45 @@
     --mono: "IBM Plex Mono", "Cascadia Mono", Consolas, monospace;
     /* màu phụ trợ (trước viết thẳng trong CSS), gom về biến để có giao diện tối */
     --solid: var(--navy);     /* nền đặc của mục đang chọn: segment, trang, chip lọc, số bước */
-    --hover: #F6F8FB;  --sel-hover: #E1E8F7;  --opt-hover: #EAF0FD;  --soft: #FAFBFD;
+    --hover: #F6F8FB;  --sel-hover: #EAF0FD;  /* dòng chọn + hover: #E1E8F7 cũ làm chữ phụ còn 4.44:1 */  --opt-hover: #EAF0FD;  --soft: #FAFBFD;
     --field-line: #7B8798;    /* viền ô nhập, công tắc: >=3:1 trên nền tờ giấy */
     --pop-line: #C3CCDA;  --danger-line: #EDBBBE;
     --bar: #5B7FE6;  --bar-soft: #8EA8EF;  --bar-warn: #E2A04A;  --bar-bad2: #E8858A;  --bar-none: #C3CAD6;  --bar-start: #8FA3E6;  --sw-off: #CBD2DD;
     --warn-ink: #5C3A00;  --info-ink: #12307F;  --bad-ink: #7A0B14;
     --brand: var(--navy);
+    --pop-bg: #FFFFFF;        /* menu nổi, danh sách thả xuống */
+    --btn-pri: #1F4FD8;  --btn-pri-hover: #1942B8;  --btn-pri-ink: #FFFFFF;
+    --onnavy-bg: #FFFFFF;  --onnavy-hover: #D3E0FF;   /* nút chính đặt trên dải đầu trang */
+    --ins-bg: #1942B8;        /* thẻ Nhận định */
+    --sel-ring: transparent;  /* dấu hiệu thêm cho mục đang chọn (tối: viền xanh) */
+    --topbar: var(--navy);    /* thanh menu trên cùng: cùng màu dải tiêu đề ở cả hai chế độ */
     color-scheme: light;
   }
-  /* Giao diện tối: cùng cấu trúc, đổi token. Dải đầu trang vẫn tối hơn mặt bàn để giữ hình "bìa hồ sơ";
-     màu trạng thái sáng lên để chữ đạt >=4.5:1 trên nền tờ giấy tối. */
+  /* Giao diện tối (thử nghiệm, chưa kiểm chứng với người dùng): nền xám trung tính, chữ trắng dịu, điểm nhấn cobalt sáng.
+     Thanh menu và dải tiêu đề cùng màu #202024 (giữ hình "bìa hồ sơ" như chế độ sáng), sáng hơn nền #121212 một bậc;
+     card #19191C có viền mảnh để tách khỏi dải, không bóng.
+     Mục đang chọn: nền xanh trầm + viền #93B3FF; #93B3FF không phủ diện tích lớn.
+     Viền phân vùng (--rule) khác viền control (--field-line): control và focus >=3:1, chữ >=4.5:1. */
   [data-mantine-color-scheme="dark"] {
-    --navy: #16243B;  --navy-2: #1F3152;
-    --desk: #0E141F;  --sheet: #161D2A;
-    --ink: #E4E9F1;  --ink-2: #A9B3C4;  --ink-3: #9EA9BB;
-    --rule: #283345;  --rule-2: #1D2634;
-    --blue: #7C9DFF;  --blue-50: #1C2843;
-    --ok: #4CC49A;  --ok-50: #11302A;
-    --bad: #FF8088;  --bad-50: #3A1B20;
-    --warn: #EDB35E;  --warn-50: #33270F;
-    --start: #97ABFF;  --start-50: #1D2648;
-    --none: #6E788A;  --none-ink: #A6AFBE;
-    --solid: #3459C9;
-    --hover: #1C2535;  --sel-hover: #263759;  --opt-hover: #22304F;  --soft: #121925;
-    --field-line: #7D889A;  --pop-line: #36435A;  --danger-line: #6B2C31;
-    --bar: #6F8FF0;  --bar-soft: #5872C2;  --bar-warn: #C98A35;  --bar-bad2: #A9545A;  --bar-none: #46526A;  --bar-start: #5D72BE;  --sw-off: #3A465C;
-    --warn-ink: #F3C77E;  --info-ink: #BACBFF;  --bad-ink: #FFB8BD;
-    --brand: #E4E9F1;
+    --navy: #202024;  --navy-2: #2A2A2F;   /* thanh menu + dải tiêu đề cùng một màu như chế độ sáng, sáng hơn nền một bậc */
+    --desk: #121212;  --sheet: #19191C;  --pop-bg: #222226;
+    --ink: #F0F0F3;  --ink-2: #ACACB8;  --ink-3: #A2A2AE;
+    --rule: #34343B;  --rule-2: #222226;
+    --blue: #93B3FF;  --blue-50: #1F2738;
+    --ok: #7FD8A8;  --ok-50: #1A2A22;
+    --bad: #FFB4AB;  --bad-50: #33201E;
+    --warn: #F5CE8B;  --warn-50: #2E2719;
+    --start: #AFC4FF;  --start-50: #1F2738;
+    --none: #6E6E78;  --none-ink: #ACACB8;
+    --solid: #2B3B60;  --sel-ring: #93B3FF;
+    --hover: #29292E;  --sel-hover: #283350;  --opt-hover: #2E3548;  --soft: #151517;
+    --field-line: #85858F;  --pop-line: #45454D;  --danger-line: #5C3632;
+    --bar: #7393E0;  --bar-soft: #4F6290;  --bar-warn: #C9A266;  --bar-bad2: #A8736D;  --bar-none: #4A4A52;  --bar-start: #5F70A6;  --sw-off: #4A4A52;
+    --warn-ink: #F5CE8B;  --info-ink: #C9D7FF;  --bad-ink: #FFB4AB;
+    --brand: #F0F0F3;
+    --btn-pri: #93B3FF;  --btn-pri-hover: #B2C8FF;  --btn-pri-ink: #111113;
+    --onnavy-bg: #93B3FF;  --onnavy-hover: #B2C8FF;
+    --ins-bg: #223152;
     color-scheme: dark;
   }
   * { box-sizing: border-box; }
@@ -79,7 +91,7 @@
 @layer app {
 /* ---------- thanh trên: cùng màu bìa ---------- */
 .top { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: 28px; min-height: 3.75rem; padding: 0 32px;
-  background: var(--navy); color: #fff; border-bottom: 1px solid rgba(255,255,255,.08); }
+  background: var(--topbar); color: #fff; border-bottom: 1px solid rgba(255,255,255,.08); }
 .top :focus-visible { outline-color: #fff; }
 .brand { display: inline-flex; align-items: center; gap: 8px; color: #fff; font-weight: 600; font-size: 1.125rem; letter-spacing: .04em; }
 .brand:hover { text-decoration: none; }
@@ -119,7 +131,10 @@ main { max-width: 1360px; margin: 0 auto; padding: 0 32px 96px; outline: 0; }
   box-shadow: 0 0 0 100vmax var(--navy); clip-path: inset(0 -100vmax); }
 .head + * { position: relative; margin-top: -40px; }
 /* trang cấp một: tiêu đề đã là tab đang sáng trên menu, dải chỉ còn mốc số liệu và nút */
-.head.notitle { padding: 20px 0 60px; min-height: 5rem; align-items: center; }
+.head.notitle { padding: 20px 0 60px; align-items: center; }
+/* hàng nội dung trong dải luôn cao tối thiểu 40px (bằng control cao nhất: segment 38, nút 36), để dải không dài ngắn theo thứ nằm trong nó */
+.head > * { min-height: 40px; }
+.head .acts { min-height: 40px; }
 .head h1 { font-size: 1.875rem; line-height: 1.2; letter-spacing: -0.02em; }
 .head p { margin: 6px 0 0; color: rgba(255,255,255,.72); max-width: 70ch; }
 .head p a, .crumb a { color: rgba(255,255,255,.85); }
@@ -504,7 +519,7 @@ p.bad, .small.bad { color: var(--bad); }
 
 /* nhận định */
 /* nền cobalt thay navy-2: thẻ nằm đè lên dải navy đầu trang nên phải khác hẳn sắc nền, kèm bóng để tách lớp */
-.b-ins { color: #fff; overflow: hidden; background: #1942B8; box-shadow: 0 6px 16px -8px rgba(6,18,38,.5), inset 0 0 0 1px rgba(255,255,255,.14); }
+.b-ins { color: #fff; overflow: hidden; background: var(--ins-bg); box-shadow: 0 6px 16px -8px rgba(6,18,38,.5), inset 0 0 0 1px rgba(255,255,255,.14); }
 .ilabel { align-self: flex-start; padding: 4px 10px; border-radius: 999px; background: rgba(255,255,255,.12); font-size: 0.875rem; }
 .ibig { margin-top: auto; font-size: 4rem; line-height: 1; font-weight: 600; letter-spacing: -0.04em; }
 .ititle { margin: 12px 0 0; font-size: 1.125rem; font-weight: 600; line-height: 1.4; max-width: 30ch; }
@@ -654,13 +669,16 @@ p.bad, .small.bad { color: var(--bad); }
 .prof-who b { display: block; font-weight: 600; }
 .prof-who span { display: block; font-size: 0.875rem; color: var(--ink-2); }
 .prof-set { padding: 16px 20px; }
-.prof-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 0.9375rem; }
+.prof-row { display: grid; gap: 8px; font-size: 0.9375rem; }
+.prof-row .seg-filter { margin: 0; }
 .seg-filter.seg-sm .mantine-SegmentedControl-label { min-height: 1.75rem; padding: 0 12px; font-size: 0.875rem; }
 
 
 /* dòng đang chờ Upgrade ở bảng Trợ lý (và dòng đã chọn ở Upgrade): nền xanh nhạt + gạch dọc cobalt bên trái,
    để nhận ra cả khi không phân biệt màu; hover giữ trạng thái chọn, đậm hơn một bậc */
 .t tbody tr.sel > td:first-child { box-shadow: inset 3px 0 0 var(--blue); }
+/* dòng đang chọn khi rê chuột: nền chỉ đậm một chút (giữ chữ >=4.5:1), vạch trái dày lên làm phản hồi chính */
+.t tbody tr.sel:hover > td:first-child { box-shadow: inset 5px 0 0 var(--blue); }
 .t tbody tr.rowlink.sel:hover td { background: var(--sel-hover); }
 @media (max-width: 40em) {
   .t.stack > tbody > tr.sel { background: var(--blue-50); box-shadow: inset 3px 0 0 var(--blue); }
@@ -669,24 +687,36 @@ p.bad, .small.bad { color: var(--bad); }
 }
 @media (forced-colors: active) { .t tbody tr.sel > td:first-child { border-left: 3px solid Highlight; } }
 
-/* danh sách chờ Upgrade: thanh trắng dính đáy ở tab Trợ lý, thẳng hàng với cột nội dung */
+/* danh sách chờ Upgrade: thanh nền navy dính đáy (cùng họ với thanh thao tác hàng loạt), tách hẳn khỏi bảng trắng phía sau.
+   Một dòng: nhãn · tóm tắt tên (bấm mở danh sách đủ) · Bỏ hết · Sang Upgrade. Không cuộn ngang trong thanh. */
 .uptray-wrap { position: fixed; left: 0; right: 0; bottom: 16px; z-index: 30; padding: 0 32px; pointer-events: none; }
-.uptray { pointer-events: auto; max-width: 1296px; margin: 0 auto; display: flex; align-items: center; gap: 16px; padding: 12px 12px 12px 20px;
-  background: var(--sheet); border: 1px solid var(--rule); border-radius: 12px; box-shadow: 0 8px 24px -8px rgba(16,24,40,.22);
+.uptray { pointer-events: auto; max-width: 1296px; margin: 0 auto; display: flex; align-items: center; gap: 12px; min-height: 64px; padding: 12px 12px 12px 20px;
+  background: var(--navy); color: #fff; border-radius: 12px; box-shadow: 0 16px 40px -10px rgba(18,48,90,.5);
   animation: enter-up var(--dur-base) var(--ease-out); }
-.ut-label { flex: none; font-size: 0.875rem; font-weight: 600; color: var(--ink); }
-.ut-list { flex: 1; min-width: 0; display: flex; gap: 8px; margin: 0; padding: 2px; list-style: none; overflow-x: auto; scrollbar-width: thin; }
-.ut-list li { flex: none; display: inline-flex; align-items: center; border: 1px solid var(--rule); border-radius: 8px; background: var(--blue-50); }
-.ut-list a { padding: 4px 4px 4px 10px; color: var(--ink); font-size: 0.9375rem; white-space: nowrap; }
-.ut-list a:hover { text-decoration: none; color: var(--blue); }
-.ut-list a b { font-weight: 500; } .ut-list a span { font-size: 0.875rem; color: var(--ink-3); }
-.ut-list button { display: grid; place-items: center; width: 2rem; height: 2rem; padding: 0; border: 0; border-radius: 6px; background: none; color: var(--ink-3); cursor: pointer; }
+.ut-label { flex: none; font-size: 0.875rem; font-weight: 600; color: rgba(255,255,255,.72); }
+.ut-sum { flex: 0 1 auto; min-width: 0; display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 10px; border-radius: 8px;
+  color: #fff; font-size: 0.9375rem; transition: background-color var(--dur-fast) var(--ease-out); }
+.ut-sum:hover, .ut-sum[aria-expanded="true"] { background: rgba(255,255,255,.1); }
+.ut-sum:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.ut-names { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.ut-more { flex: none; white-space: nowrap; color: rgba(255,255,255,.72); }
+.ut-sum svg { flex: none; color: rgba(255,255,255,.72); }
+.ut-acts { flex: none; display: flex; gap: 8px; margin-left: auto; }
+/* hộp danh sách đủ: nền sáng như các hộp nổi khác, mỗi người một dòng, nút bỏ ở cuối dòng */
+.ut-pop { padding: 6px; background: var(--pop-bg); }
+.ut-list { max-height: min(50vh, 360px); overflow-y: auto; margin: 0; padding: 0; list-style: none; }
+.ut-list li { display: flex; align-items: center; gap: 4px; border-radius: 8px; }
+.ut-list li:hover { background: var(--hover); }
+.ut-list a { flex: 1; min-width: 0; display: flex; flex-direction: column; padding: 6px 10px; color: var(--ink); }
+.ut-list a:hover { text-decoration: none; }
+.ut-list a b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ut-list a span { font-size: 0.875rem; color: var(--ink-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ut-list a:focus-visible, .ut-list button:focus-visible { outline: 2px solid var(--blue); outline-offset: -2px; border-radius: 8px; }
+.ut-list button { flex: none; display: grid; place-items: center; width: 2.25rem; height: 2.25rem; padding: 0; border: 0; border-radius: 8px; background: none; color: var(--ink-3); cursor: pointer; }
 .ut-list button:hover { color: var(--bad); background: var(--bad-50); }
-.ut-list button:focus-visible { outline: 2px solid var(--blue); outline-offset: -2px; }
 .ut-list .x { position: relative; width: 12px; height: 12px; }
 .ut-list .x::before, .ut-list .x::after { content: ""; position: absolute; left: 5px; top: 0; width: 1.5px; height: 12px; background: currentColor; transform: rotate(45deg); }
 .ut-list .x::after { transform: rotate(-45deg); }
-.ut-acts { flex: none; display: flex; gap: 8px; }
 /* chừa chỗ cho thanh để hàng cuối của trang không bị che; toast nâng lên trên thanh */
 body:has(.uptray-wrap) main { padding-bottom: 128px; }
 body:has(.uptray-wrap) .toast { bottom: 104px; }
@@ -694,11 +724,13 @@ body:has(.uptray-wrap) .toast { bottom: 104px; }
 @media (max-width: 40em) {
   /* trái chừa 64px cho nút đổi bản (công cụ dev, không sửa được) */
   .uptray-wrap { padding: 0 12px 0 64px; bottom: 12px; }
-  .uptray { flex-wrap: wrap; gap: 8px 12px; padding: 12px; }
-  .ut-list { order: 3; flex-basis: 100%; }
-  .ut-acts { margin-left: auto; }
-  body:has(.uptray-wrap) main { padding-bottom: 176px; }
-  body:has(.uptray-wrap) .toast { bottom: 168px; }
+  .uptray { flex-wrap: wrap; gap: 4px 8px; padding: 8px 8px 8px 12px; }
+  /* màn hẹp: bỏ nhãn hiển thị (tên vùng vẫn có ở aria-label) để dòng tên đủ chỗ; hai nút xuống dòng dưới */
+  .ut-label { display: none; }
+  .ut-sum { flex: 1 1 0; }
+  .ut-acts { flex-basis: 100%; justify-content: flex-end; }
+  body:has(.uptray-wrap) main { padding-bottom: 160px; }
+  body:has(.uptray-wrap) .toast { bottom: 144px; }
 }
 
 /* nhật ký ngắn ba cột (chi tiết trợ lý): cột thời gian và thao tác cố định, kết quả đứng ngay sau thay vì bị đẩy ra giữa bảng */

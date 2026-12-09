@@ -182,7 +182,7 @@ export function rateItem(cur, prev, label, href, what = 'Thao tác') {
   const top = Object.entries(by).sort((x, y) => y[1] - x[1])[0]
   return {
     big: `${Math.round(rc)}%`,
-    title: `${what} thành công${rp != null ? `, ${rc >= rp ? 'tăng' : 'giảm'} ${Math.abs(rc - rp).toFixed(1).replace('.', ',')} điểm so với ${label}` : ''}`,
+    title: `${what} thành công${rp == null ? '' : Math.abs(rc - rp) < 0.05 ? `, không đổi so với ${label}` : `, ${rc > rp ? 'tăng' : 'giảm'} ${Math.abs(rc - rp).toFixed(1).replace('.', ',')} điểm so với ${label}`}`,
     sub: !top ? 'Không có lần thất bại nào.' : Object.keys(by).length === 1 ? (actionLabel(top[0]) === what ? `${top[1]} lần thất bại.` : `${top[1]} lần thất bại, đều ở ${actionLabel(top[0])}.`) : `${fl(cur).length} lần thất bại, nhiều nhất ở ${actionLabel(top[0])} (${top[1]} lần).`,
     cta: top ? ['Xem thất bại', href] : null,
   }

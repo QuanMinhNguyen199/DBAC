@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, useTransition } from 'react'
-import { Button, Pagination, SegmentedControl, Select, TextInput, UnstyledButton } from '@mantine/core'
+import { Button, Pagination, Popover, SegmentedControl, Select, TextInput, UnstyledButton } from '@mantine/core'
 import { useDebouncedCallback } from '@mantine/hooks'
 import {
   NOW, RESULT, STEP_DESC, actionLabel, byId, dayCounts, dd, ddmm, dmhm, dur, full, mask, pct, signed, size, ts, weekdayCounts,
@@ -70,23 +70,47 @@ export function useSelection(name) {
     Dùng chung tập chọn 'upgrade' với màn Upgrade, nên chọn/bỏ ở đâu cũng khớp. Mới thêm đứng trước. */
 export function UpTray() {
   const { set, toggle, clear } = useSelection('upgrade')
+  const [open, setOpen] = useState(false)
+  const btn = useRef(null), ul = useRef(null)
   const list = [...set].reverse().map(id => byId.get(id)).filter(Boolean)
+  useEffect(() => { if (!list.length) setOpen(false) }, [list.length])
   if (!list.length) return null
+  // bỏ một người: nút vừa bấm biến mất, nên chuyển focus sang nút bỏ của dòng kế tiếp (hết thì về nút tóm tắt)
+  const drop = i => {
+    toggle([list[i].id], false)
+    requestAnimationFrame(() => { const b = ul.current?.querySelectorAll('button'); const t = b?.[Math.min(i, b.length - 1)]; (t || btn.current)?.focus() })
+  }
+  // tóm tắt một dòng, người vừa thêm đứng đầu; danh sách đủ (và nút bỏ từng người) nằm trong hộp mở lên trên
+  const names = list.slice(0, 2).map(a => a.display_name).join(', ')
+  const more = list.length - 2
   return (
     <aside className="uptray-wrap" aria-label="Danh sách chờ Upgrade">
       <div className="uptray">
-        <span className="ut-label">Chờ Upgrade</span>
-        <ul className="ut-list">
-          {list.map(a => (
-            <li key={a.id}>
-              <a href={aLink(a)} title={a.id}><b>{a.display_name}</b> <span>{a.id}</span></a>
-              <button type="button" onClick={() => toggle([a.id], false)} aria-label={`Bỏ ${a.display_name}, ${a.id} khỏi danh sách Upgrade`} title="Bỏ khỏi danh sách"><span className="x" aria-hidden="true" /></button>
-            </li>
-          ))}
-        </ul>
+        <span className="ut-label" id="ut-label">Chờ Upgrade</span>
+        <Popover opened={open} onChange={setOpen} position="top-start" offset={12} width={360} radius="lg" shadow="lg" trapFocus
+          onClose={() => btn.current?.focus()}>
+          <Popover.Target>
+            <UnstyledButton ref={btn} className="ut-sum" aria-expanded={open} aria-haspopup="dialog" onClick={() => setOpen(o => !o)}
+              aria-label={`Xem danh sách chờ Upgrade: ${names}${more > 0 ? ` và ${more} trợ lý khác` : ''}`}>
+              <span className="ut-names">{names}</span>
+              {more > 0 && <span className="ut-more">và {more} trợ lý khác</span>}
+              <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d={open ? 'M4.5 6.5 8 10l3.5-3.5' : 'M4.5 9.5 8 6l3.5 3.5'} fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg>
+            </UnstyledButton>
+          </Popover.Target>
+          <Popover.Dropdown className="ut-pop" role="dialog" aria-labelledby="ut-label">
+            <ul className="ut-list" ref={ul}>
+              {list.map((a, i) => (
+                <li key={a.id}>
+                  <a href={aLink(a)} onClick={() => setOpen(false)}><b>{a.display_name}</b><span>{a.id}</span></a>
+                  <button type="button" onClick={() => drop(i)} aria-label={`Bỏ ${a.display_name}, ${a.id} khỏi danh sách Upgrade`} title="Bỏ khỏi danh sách"><span className="x" aria-hidden="true" /></button>
+                </li>
+              ))}
+            </ul>
+          </Popover.Dropdown>
+        </Popover>
         <div className="ut-acts">
-          <Button variant="default" size="sm" onClick={clear}>Bỏ hết</Button>
-          <Button component="a" size="sm" href={link('upgrade', null, { ids: list.map(a => a.id).join(',') })}>Sang Upgrade</Button>
+          <Button variant="ghost-navy" size="sm" onClick={clear}>Bỏ hết</Button>
+          <Button variant="onnavy" size="sm" component="a" href={link('upgrade', null, { ids: list.map(a => a.id).join(',') })}>Sang Upgrade</Button>
         </div>
         <span className="sr" aria-live="polite">{list.length} trợ lý chờ Upgrade</span>
       </div>
