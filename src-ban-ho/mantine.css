@@ -1,0 +1,214 @@
+/* Nối control Mantine vào giao diện "bìa hồ sơ" và chuyển động dùng chung.
+   Nằm trong layer app (sau mantine) nên ghi đè được style mặc định mà không cần !important. */
+@layer app {
+  /* ---------- chuyển động: cùng kiểu với bản chính, chỉ opacity/transform ---------- */
+  @keyframes content-in { from { opacity: 0; transform: translate3d(0, 4px, 0); } }
+  .motion-enter { animation: content-in var(--dur-enter) var(--ease-out); }
+  /* đổi trang: dải navy đầu trang (.head) hiện ngay, không fade, để không lộ nền sáng phía sau thành một khung trắng;
+     chỉ phần nội dung bên dưới vào bằng chuyển động */
+  .page-enter > :not(.head) { animation: content-in var(--dur-enter) var(--ease-out); }
+  @keyframes enter-up { from { opacity: 0; transform: translateY(6px); } }
+  @keyframes toast-out { to { opacity: 0; transform: translateY(6px); } }
+  .motion-toast { animation: enter-up var(--dur-base) var(--ease-out); }
+  .motion-toast-out { animation: toast-out 180ms ease-in forwards; }
+
+  /* IBM Plex Mono chỉ cho editor, log, đoạn code và đường dẫn kỹ thuật (Bản đồ chức năng). Tài khoản, ID, phiên bản dùng font giao diện. */
+  .mono, code, samp, pre { font-family: var(--mono); font-size: max(.92em, .875rem); overflow-wrap: anywhere; }
+  .chr { display: inline-flex; align-items: center; gap: 12px; flex: none; }
+  .ch:has(> .chr) { align-items: center; flex-wrap: wrap; row-gap: 8px; } .ch:has(> .chr) > h2 { white-space: nowrap; }
+  .m0 { margin: 0; } .w5 { font-weight: 500; } a.plain { color: inherit; }
+
+  /* ---------- thanh trên ---------- */
+  .nav { position: relative; }
+  .nav > a, .navbtn { display: flex; align-items: center; padding: 0 12px; color: rgba(255,255,255,.72); font-weight: 500; white-space: nowrap;
+    border-bottom: 2px solid transparent; transition: color var(--dur-fast) var(--ease-out); }
+  .nav > a.on, .navbtn.on { color: #fff; border-bottom-color: transparent; }
+  .navbtn:hover { color: #fff; }
+  .chev { width: 6px; height: 6px; margin-left: 8px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: translateY(-2px) rotate(45deg); }
+  /* gạch chân trang đang mở: thanh 1px kéo giãn bằng scaleX, trượt bằng translateX (chỉ transform, chạy trên compositor) */
+  .nav-ind { position: absolute; left: 0; bottom: 0; width: 100px; height: 2px; background: #fff; pointer-events: none;
+    transform-origin: 0 0; opacity: 0; transition: transform 260ms var(--ease-out); }
+
+  /* thanh trên được xuống dòng khi chữ to (cỡ chữ trình duyệt 32px), ở cỡ mặc định vẫn một hàng */
+  .top { flex-wrap: wrap; }
+  .top .search { flex: 0 1 300px; min-width: 12rem; margin-left: auto; height: auto; padding: 0; background: none; }
+  .search .mantine-Input-input { height: auto; min-height: 2.25rem; border: 0; border-radius: 8px; background: rgba(255,255,255,.1); color: #fff;
+    transition: background-color var(--dur-fast) var(--ease-out); }
+  .search .mantine-Input-input::placeholder { color: rgba(255,255,255,.6); }
+  .search .mantine-Input-section { color: rgba(255,255,255,.7); }
+  .search:focus-within .mantine-Input-input { background: #fff; color: var(--ink); }
+  .search:focus-within .mantine-Input-input::placeholder, .search:focus-within .mantine-Input-section { color: var(--ink-3); }
+  .search kbd { font: 500 0.875rem var(--font); color: inherit; border: 1px solid currentColor; border-radius: 4px; padding: 0 4px; opacity: .9; }
+  .mantine-Popover-dropdown.qres { min-width: 300px; padding: 6px; border: 0; border-radius: 10px; box-shadow: 0 16px 40px -8px rgba(18,48,90,.35); }
+  .qopt { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 8px 10px; border-radius: 6px; }
+  .qopt[data-combobox-selected], .qopt:hover { background: var(--blue-50); }
+
+  /* ---------- đầu trang ---------- */
+  .seg-dark { background: rgba(255,255,255,.1); }
+  .seg-dark .mantine-SegmentedControl-label { color: rgba(255,255,255,.78); padding: 4px 12px; }
+  .seg-dark .mantine-SegmentedControl-label[data-active] { color: var(--navy); }
+  .seg-dark .mantine-SegmentedControl-indicator { background: #fff; box-shadow: none; }
+
+  /* ---------- bộ lọc ---------- */
+  /* nhóm lọc trượt: rãnh nhạt, nền navy trượt sang mục chọn; mọi mục cùng độ đậm để không xê dịch */
+  .seg-scroll { max-width: 100%; overflow-x: auto; margin-bottom: 12px; scrollbar-width: none; }
+  .seg-filter { background: var(--desk); padding: 4px; gap: 2px; }
+  .seg-filter .mantine-SegmentedControl-control::before { display: none; }
+  .seg-filter .mantine-SegmentedControl-label { min-height: 2.125rem; display: flex; align-items: center; padding: 0 16px; font-size: 0.9375rem; font-weight: 500; color: var(--ink-2);
+    white-space: nowrap; transition: color var(--dur-fast) var(--ease-out); }
+  .seg-filter .mantine-SegmentedControl-label:hover { color: var(--ink); }
+  .seg-filter .mantine-SegmentedControl-label[data-active], .seg-filter .mantine-SegmentedControl-label[data-active]:hover { color: #fff; }
+  .seg-filter .mantine-SegmentedControl-indicator { background: var(--navy); box-shadow: none; }
+  .seg-filter .mantine-SegmentedControl-input:focus-visible + .mantine-SegmentedControl-label { outline: 2px solid var(--blue); outline-offset: 2px; border-radius: 999px; }
+  .kchip { display: inline-flex; align-items: center; gap: 8px; min-height: 2rem; padding: 0 12px; margin: 0 0 12px; border-radius: 999px;
+    background: var(--navy); color: #fff; font-weight: 500; font-size: 0.9375rem; }
+  .kchip:hover { text-decoration: none; background: var(--navy-2); }
+  .kchip .x { position: relative; width: 10px; height: 10px; }
+  .kchip .x::before, .kchip .x::after { content: ""; position: absolute; left: 4px; top: -1px; width: 1.5px; height: 12px; background: currentColor; transform: rotate(45deg); }
+  .kchip .x::after { transform: rotate(-45deg); }
+  .filters .f-search { width: 280px; }
+  .card .mantine-Input-input, .bx .mantine-Input-input { border-color: #7B8798; font-size: 0.9375rem; }
+  .card .mantine-Input-input:hover { border-color: var(--ink-2); }
+  .card .mantine-Input-input:focus { border-color: var(--blue); }
+  /* Mọi lớp nổi Mantine (Select, Combobox, Menu, Popover) dùng chung .mantine-Popover-dropdown.
+     Danh sách thả xuống nằm đè lên card và bảng cùng nền trắng: viền cùng màu viền ô nhập (#7B8798, >=3:1 trên trắng)
+     và bóng đậm, gần, để mép lớp nổi đọc được ngay cả khi rơi lên dòng bảng. */
+  .mantine-Popover-dropdown { border: 1px solid #C3CCDA; border-radius: 12px; padding: 4px; background: #fff;
+    box-shadow: 0 1px 2px rgba(18,48,90,.08), 0 14px 32px -10px rgba(18,48,90,.34); }
+  .mantine-Combobox-options, .mantine-Select-options { display: grid; gap: 2px; }
+  .mantine-Combobox-option, .mantine-Select-option, .mantine-Menu-item { display: flex; align-items: center; gap: 8px; min-height: 2.25rem;
+    font-size: 0.9375rem; padding: 6px 10px; border-radius: 8px; color: var(--ink); transition: background-color var(--dur-fast) var(--ease-out); }
+  /* nền xanh nhạt chỉ cho dòng đang trỏ (chuột hoặc bàn phím); dòng đã chọn chỉ có chữ cobalt đậm + dấu tích,
+     nên hai trạng thái không lẫn nhau */
+  .mantine-Combobox-option:hover, .mantine-Select-option:hover, .mantine-Menu-item:hover,
+  .mantine-Combobox-option[data-combobox-selected], .mantine-Select-option[data-combobox-selected], .mantine-Menu-item[data-hovered] { background: #EAF0FD; }
+  .mantine-Combobox-option[data-checked], .mantine-Select-option[data-checked] { color: var(--blue); font-weight: 600; }
+  .mantine-Select-option[data-checked] svg, .mantine-Combobox-option[data-checked] svg { color: var(--blue); opacity: 1; }
+  .mantine-Select-dropdown .mantine-ScrollArea-scrollbar { width: 6px; padding: 2px; }
+  /* ô đang mở: viền xanh, quầng nhẹ, mũi tên xoay lên */
+  .mantine-Select-input[data-expanded], .card .mantine-Select-input[data-expanded] { border-color: var(--blue); box-shadow: 0 0 0 3px rgba(31,79,216,.14); }
+  .sel-chev { color: var(--ink-2); transition: transform var(--dur-base) var(--ease-out); }
+  .mantine-Select-root:has(.mantine-Select-input[data-expanded]) .sel-chev { transform: rotate(180deg); color: var(--blue); }
+  .fchk { min-height: 2.25rem; padding: 0 4px; }
+
+  /* ---------- bảng ---------- */
+  .t tbody tr.rowlink { cursor: pointer; }
+  .t tbody tr.rowlink:hover td { background: #F6F8FB; }
+  .t tbody tr.sel td, .t tbody tr.sel:hover td { background: var(--blue-50); }
+  .t td, .t th { transition: background-color var(--dur-fast) var(--ease-out); }
+  .pager { gap: 16px; }
+  .pager .mantine-Pagination-control[data-active] { background: var(--navy); border-color: var(--navy); }
+
+  /* ---------- thẻ bấm được cả thẻ: link ở tiêu đề, ::after phủ cả thẻ ---------- */
+  /* icon mũi tên tròn ở đầu thẻ, đầu mục */
+  .go.ic { display: inline-grid; place-items: center; flex: none; width: 2rem; height: 2rem; border-radius: 50%; border: 1px solid var(--rule); color: var(--ink-2);
+    transition: background-color var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out); }
+  a.go.ic:hover, .bx.linked:hover .go.ic { background: var(--blue-50); border-color: var(--blue-50); color: var(--blue); text-decoration: none; }
+  .bh:has(> .go.ic), .ch:has(> .go.ic) { align-items: center; }
+  a.go.ic:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+  .bh .card-link, .bh .card-link:hover { color: inherit; text-decoration: none; }
+  .bx.linked .card-link { position: static; }
+  /* nút Mantine nhích 1px khi nhấn bằng transform: transform làm lớp phủ co về bằng nút, nhả chuột ngoài nút thì mất click */
+  .bx.linked .card-link:active { transform: none; }
+  .bx.linked .card-link::after { content: ""; position: absolute; inset: 0; z-index: 1; border-radius: inherit; }
+  /* link, nút riêng trong thẻ (chú giải, thanh, chuyển Nhận định) nằm trên lớp phủ */
+  .bx.linked a:not(.card-link), .bx.linked button { position: relative; z-index: 2; }
+  .bx.linked { cursor: pointer; transition: box-shadow var(--dur-fast) var(--ease-out); }
+  .bx.linked:hover { box-shadow: 0 1px 2px rgba(16,24,40,.05), 0 4px 12px -6px rgba(16,24,40,.12), 0 0 0 1px #A9BCEB; }
+  .b-ins.linked:hover { box-shadow: 0 6px 16px -8px rgba(6,18,38,.5), inset 0 0 0 1px rgba(255,255,255,.4); }
+  .bx.linked:hover .bh h2 { color: var(--blue); }
+  .bx.linked .card-link:focus-visible { outline: none; }
+  .bx.linked:has(.card-link:focus-visible) { outline: 2px solid var(--blue); outline-offset: 2px; }
+  .b-ins.linked:has(.card-link:focus-visible) { outline-color: #fff; outline-offset: -4px; }
+  .b-ins.linked:hover .ilink { background: #D3E0FF; }
+
+  /* ---------- Chưa chat được: nhóm theo thao tác gần nhất, mở ra là danh sách trợ lý ---------- */
+  .badge.bad { color: var(--ink-2); }
+  .b-why .segbar { margin-top: 16px; }
+  .whyl { list-style: none; margin: 16px 0 0; padding: 0; }
+  .whyl > li { border-top: 1px solid var(--rule-2); }
+  .whyl summary { list-style: none; display: grid; grid-template-columns: 10px minmax(0, 1fr) auto auto 16px; align-items: center; gap: 12px 16px; padding: 12px 0; cursor: pointer; }
+  .whyl summary::-webkit-details-marker { display: none; }
+  .whyl summary:hover .wl b { color: var(--blue); }
+  .whyl summary:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; border-radius: 6px; }
+  .whyl .wl { display: flex; align-items: baseline; gap: 12px; min-width: 0; }
+  .whyl .wl b { font-weight: 500; font-size: 0.9375rem; white-space: nowrap; transition: color var(--dur-fast) var(--ease-out); }
+  /* mô tả, tên, tài khoản trong danh sách thu gọn: xuống dòng thay vì cắt "…", để chữ to hay giãn chữ vẫn đọc đủ */
+  .whyl .wl span { font-size: 0.875rem; color: var(--ink-3); min-width: 0; overflow-wrap: anywhere; }
+  .whyl .wn { font-size: 1rem; font-weight: 600; min-width: 2ch; text-align: right; }
+  .whyl .chev { color: var(--ink-3); transition: transform var(--dur-base) var(--ease-out); }
+  .whyl details[open] .chev { transform: rotate(180deg); }
+  .whyl details[open] .whol { animation: content-in var(--dur-enter) var(--ease-out); }
+  .whol { list-style: none; margin: 0 0 12px 26px; padding: 4px 0; border-left: 2px solid var(--rule-2); }
+  .whol a { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, .8fr) minmax(0, 1.4fr) minmax(0, 1fr); gap: 12px; align-items: baseline;
+    padding: 8px 12px; color: var(--ink); font-size: 0.875rem; border-radius: 6px; }
+  .whol a:hover { background: var(--blue-50); text-decoration: none; } .whol a:hover b { color: var(--blue); }
+  .whol b { font-weight: 600; overflow-wrap: anywhere; }
+  .whol span { color: var(--ink-3); font-size: 0.875rem; overflow-wrap: anywhere; }
+  .whol .wa { text-align: right; }
+  @media (max-width: 900px) {
+    .whyl summary { grid-template-columns: 10px minmax(0, 1fr) auto 16px; }
+    .whyl .wl { flex-direction: column; gap: 2px; } .whyl .wl b, .whyl .wl span { white-space: normal; }
+    .whyl summary .mantine-Button-root { grid-column: 2 / -1; grid-row: 2; justify-self: start; }
+    .whol { margin-left: 8px; }
+    .whol a { grid-template-columns: minmax(0, 1fr) auto; row-gap: 2px; } .whol .wid { display: none; } .whol .wa { grid-column: 1 / -1; text-align: left; }
+  }
+
+  /* ---------- Upgrade: chọn đích theo Tenant → Agent → Phiên bản ---------- */
+  .cascade { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+  @media (max-width: 900px) { .cascade { grid-template-columns: minmax(0, 1fr); } }
+
+  /* ---------- dòng bấm để chọn (Upgrade, Plane) ---------- */
+  .t tbody tr.rowpick { cursor: pointer; }
+  .t tbody tr.rowpick:hover td { background: #F6F8FB; }
+  .t tbody tr.rowpick.sel:hover td { background: #E1E8F7; }
+
+  /* ---------- nút trên dải navy khi chưa dùng được ---------- */
+  .head .mantine-Button-root:disabled, .head .mantine-Button-root[data-disabled], .selbar .mantine-Button-root:disabled {
+    background: transparent; color: rgba(255,255,255,.6); border-color: rgba(255,255,255,.28); }
+
+  /* ---------- SegmentedControl trên nền trắng (tab Agent, Thêm trợ lý) ---------- */
+  .seg-light { background: var(--desk); }
+  .seg-light .mantine-SegmentedControl-label { color: var(--ink); font-weight: 500; padding: 4px 14px; }
+  .seg-light .mantine-SegmentedControl-indicator { box-shadow: 0 1px 3px rgba(18,48,90,.15); }
+
+  /* ---------- biểu mẫu: ô Mantine trong lưới .form giữ khoảng cho mũi tên, biểu tượng ---------- */
+  .form .mantine-Input-input { height: auto; min-height: 2.25rem; padding-left: var(--input-padding-inline-start, 12px); padding-right: var(--input-padding-inline-end, 12px); }
+  .form .mantine-InputWrapper-label { display: block; margin-bottom: 6px; font-size: 0.875rem; font-weight: 400; color: var(--ink-2); }
+  .jsonbar .row { display: inline-flex; gap: 8px; }
+  .extform .mantine-InputWrapper-root { max-width: 720px; }
+
+  /* nút mở rộng dòng MCP: trông như chữ trong ô, có vòng focus */
+  .rowbtn { padding: 0; border: 0; background: none; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+  .rowbtn:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; border-radius: 4px; }
+  .rowbtn b { font-weight: 500; }
+
+  /* ---------- Upgrade ---------- */
+  .upgrid .step .cb .mantine-Select-root { max-width: 520px; }
+  .picks button { transition: background-color var(--dur-fast) var(--ease-out); }
+  .mcpl .mantine-Switch-root { display: inline-flex; }
+  .mcpl .mantine-Switch-track { cursor: pointer; }
+  .mcpl .mantine-Button-root, .qgroup .mantine-Button-root { min-width: max-content; flex: none; }
+  .mcpl .two { min-width: 0; overflow-wrap: anywhere; }
+
+  /* ---------- thẻ Nhận định ---------- */
+  .ins-body { display: flex; flex-direction: column; flex: 1; }
+  /* nội dung Nhận định bắt đầu ngay dưới nhãn, vạch chuyển mục nằm đáy thẻ */
+  .ins-body .ibig, .tiles .ins-body .ibig { margin-top: 20px; }
+  /* đầu thẻ cao bằng nhau dù có icon hay không, tiêu đề các thẻ cùng hàng thẳng nhau */
+  .bh { min-height: 2rem; align-items: center; margin-bottom: 16px; }
+  .k2 { gap: 12px; }
+  .ilink { align-self: flex-start; }
+
+  /* ---------- thanh đã chọn, toast ---------- */
+  .selbar-zone { position: fixed; left: 0; right: 0; bottom: 20px; z-index: 30; display: flex; justify-content: center; pointer-events: none; }
+  .selbar { position: static; transform: none; pointer-events: auto; }
+  .toast-zone { position: fixed; right: 24px; bottom: 24px; z-index: 40; }
+  .toast { position: static; opacity: 1; transform: none; pointer-events: auto; transition: none; }
+
+  @media (max-width: 900px) {
+    .top .search { order: 2; flex: 1 1 auto; }
+    .filters .f-search { width: 100%; }
+    .toast-zone { left: 16px; right: 16px; bottom: 72px; }
+  }
+}

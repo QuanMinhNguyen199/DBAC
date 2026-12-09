@@ -1,0 +1,133 @@
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { Combobox, Menu, TextInput, UnstyledButton, useCombobox } from '@mantine/core'
+import { A, byName, norm } from './model.js'
+import { aLink, link, navLink } from './router.js'
+import { StatusTag } from './ui.jsx'
+
+const NAV = [
+  ['overview', 'Tổng quan', ['overview']],
+  ['assistants', 'Trợ lý', ['assistants', 'assistant', 'onboard']],
+  ['activity', 'Hoạt động', ['activity']],
+  ['agents', 'Agent', ['agents', 'agent']],
+  ['upgrade', 'Upgrade', ['upgrade']],
+]
+// Menu Công cụ: chỉ nhãn, không dòng mô tả (quy tắc chung của AOC)
+const TOOLS = [['mcp', 'MCP'], ['keys', 'Khoá riêng'], ['plane', 'Plane'], ['matrix', 'Tài khoản chat'], ['map', 'Bản đồ chức năng']]
+
+function Nav({ route }) {
+  const root = useRef(null)
+  const refs = useRef({})
+  const ind = useRef(null)
+  const current = NAV.find(n => n[2].includes(route))?.[0] ?? (TOOLS.some(t => t[0] === route) ? 'tools' : null)
+  const cur = useRef(current)
+  cur.current = current
+  // Gạch chân chỉ chạy bằng transform (translateX + scaleX) trên compositor, nên không đứng hình khi trang mới đang dựng.
+  // Vị trí mục đang chọn được đo ngay lúc đặt gạch chân (không dùng số lưu từ trước, vì số cũ làm gạch chân lệch).
+  // Phép đo chỉ chạm thanh menu: thanh được cập nhật ngay, nội dung trang dựng sau (useDeferredValue trong App).
+  // Thanh gốc rộng 100px rồi co giãn theo tỉ lệ, để sai số làm tròn pixel không bị nhân lên như khi kéo giãn từ 1px.
+  const place = (animate) => {
+    const el = ind.current; const n = refs.current[cur.current]; const box = el?.offsetParent
+    if (!el) return
+    if (!n || !box) { el.style.opacity = '0'; return }
+    const a = n.getBoundingClientRect(), p = box.getBoundingClientRect()
+    // Trên màn hẹp thanh menu cuộn ngang và cũng là khung của gạch chân, nên toạ độ tính theo nội dung đã cuộn
+    const x = a.left - p.left - box.clientLeft + box.scrollLeft
+    el.style.transition = animate ? '' : 'none'
+    el.style.opacity = '1'
+    el.style.transform = `translateX(${x}px) scaleX(${a.width / 100})`
+    // Mục đang chọn bị khuất (màn hẹp) thì cuộn thanh cho thấy: trang cấp một không hiện tiêu đề riêng, tên trang chỉ còn ở menu
+    if (box.scrollWidth > box.clientWidth) {
+      const pad = 16, l = x - pad, r = x + a.width + pad
+      if (l < box.scrollLeft) box.scrollTo({ left: l, behavior: animate ? 'smooth' : 'instant' })
+      else if (r > box.scrollLeft + box.clientWidth) box.scrollTo({ left: r - box.clientWidth, behavior: animate ? 'smooth' : 'instant' })
+    }
+  }
+  useLayoutEffect(() => {
+    const measure = () => place(false)
+    measure()
+    // Theo dõi từng mục chứ không chỉ cả thanh: khi font thật thay font dự phòng, các mục đổi rộng mà thanh có thể không đổi cỡ.
+    // fonts.ready có thể xong trước khi Source Sans được tải, nên nghe thêm loadingdone.
+    const ro = new ResizeObserver(measure); ro.observe(root.current)
+    for (const n of Object.values(refs.current)) if (n) ro.observe(n)
+    const fonts = document.fonts
+    fonts?.ready.then(measure)
+    fonts?.addEventListener?.('loadingdone', measure)
+    return () => { ro.disconnect(); fonts?.removeEventListener?.('loadingdone', measure) }
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  useLayoutEffect(() => { place(true) }, [current]) // eslint-disable-line react-hooks/exhaustive-deps
+  return (
+    <nav className="nav" aria-label="Menu chính" ref={root}>
+      {NAV.map(([id, label]) => (
+        <a key={id} href={navLink(id)} ref={n => { refs.current[id] = n }} aria-current={current === id ? 'page' : undefined} className={current === id ? 'on' : undefined}>{label}</a>
+      ))}
+      <Menu position="bottom-start" offset={0} width={220} radius="lg" shadow="lg">
+        <Menu.Target>
+          <UnstyledButton ref={n => { refs.current.tools = n }} className={`navbtn${current === 'tools' ? ' on' : ''}`} aria-current={current === 'tools' ? 'page' : undefined}>
+            Công cụ<span className="chev" aria-hidden="true" />
+          </UnstyledButton>
+        </Menu.Target>
+        <Menu.Dropdown>
+          {TOOLS.map(([id, label]) => <Menu.Item key={id} component="a" href={navLink(id)}>{label}</Menu.Item>)}
+        </Menu.Dropdown>
+      </Menu>
+      <span ref={ind} className="nav-ind" aria-hidden="true" />
+    </nav>
+  )
+}
+
+/** Ô tìm trên thanh trên: tìm trợ lý theo họ tên hoặc tài khoản, Enter mở dòng đầu, Ctrl K để vào ô. */
+function Search() {
+  const [v, setV] = useState('')
+  const input = useRef(null)
+  const combobox = useCombobox({ onDropdownClose: () => combobox.resetSelectedOption() })
+  const s = norm(v.trim())
+  const hits = s ? A.filter(a => norm(a.display_name).includes(s) || norm(a.id).includes(s)).sort(byName).slice(0, 8) : []
+  useEffect(() => {
+    const onKey = e => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); input.current?.focus() } }
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [])
+  // chọn sẵn dòng đầu khi danh sách gợi ý đã gắn vào trang (frame kế tiếp)
+  useEffect(() => { const f = requestAnimationFrame(() => combobox.selectFirstOption()); return () => cancelAnimationFrame(f) }, [v]) // eslint-disable-line react-hooks/exhaustive-deps
+  const go = id => { location.hash = aLink({ id }); setV(''); combobox.closeDropdown(); input.current?.blur() }
+  return (
+    <Combobox store={combobox} onOptionSubmit={go} withinPortal={false} transitionProps={{ transition: 'pop', duration: 160 }}>
+      <Combobox.Target>
+        <TextInput ref={input} className="search" role="search" value={v} placeholder="Tìm trợ lý" aria-label="Tìm trợ lý theo họ tên hoặc tài khoản" autoComplete="off"
+          leftSection={<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="5" fill="none" stroke="currentColor" strokeWidth="1.6" /><path d="m11 11 3.5 3.5" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" /></svg>}
+          rightSection={<kbd>Ctrl K</kbd>} rightSectionWidth={64}
+          onChange={e => { setV(e.currentTarget.value); e.currentTarget.value.trim() ? combobox.openDropdown() : combobox.closeDropdown() }}
+          onFocus={() => v.trim() && combobox.openDropdown()}
+          onBlur={() => combobox.closeDropdown()}
+          onKeyDown={e => {
+            if (e.key === 'Escape') { combobox.closeDropdown(); input.current?.blur() }
+            // Enter khi chưa có dòng nào được chọn: mở trợ lý đầu tiên
+            if (e.key === 'Enter' && hits.length && combobox.getSelectedOptionIndex() === -1) { e.preventDefault(); go(hits[0].id) }
+          }} />
+      </Combobox.Target>
+      <Combobox.Dropdown className="qres">
+        <Combobox.Options>
+          {hits.length ? hits.map(a => (
+            <Combobox.Option key={a.id} value={a.id} className="qopt">
+              <span className="who"><b>{a.display_name}</b><span>{a.id}</span></span><StatusTag a={a} withSince={false} />
+            </Combobox.Option>
+          )) : <Combobox.Empty>Không có trợ lý nào khớp</Combobox.Empty>}
+        </Combobox.Options>
+      </Combobox.Dropdown>
+    </Combobox>
+  )
+}
+
+export function Topbar({ route }) {
+  return (
+    <header className="top">
+      <a className="brand" href={link('overview')} aria-label="AOC, về Tổng quan">
+        <svg width="26" height="26" viewBox="0 0 32 32" aria-hidden="true"><path d="M16 3 4 29h6l6-13.5L22 29h6Z" fill="#FFFFFF" /><circle cx="16" cy="21.5" r="2.6" fill="#FF5A5F" /></svg>
+        <span>AOC</span>
+      </a>
+      <Nav route={route} />
+      <Search />
+      <div className="me" title="Vai trò Keycloak">Cán bộ vận hành</div>
+    </header>
+  )
+}

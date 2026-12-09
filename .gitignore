@@ -13,3 +13,5 @@ CLAUDE.md
 doc/
 figma/
 .impeccable/
+# Bản đối chiếu: data.js là snapshot có tài khoản cán bộ thật, không đưa lên repo public
+public/ban-ho/data.js

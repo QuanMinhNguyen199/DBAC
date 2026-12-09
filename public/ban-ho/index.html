@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AOC</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<a class="skip" href="#main">Bỏ qua thanh trên</a>
+<header class="top">
+  <a class="brand" href="#/overview" aria-label="AOC, về Tổng quan">
+    <svg width="26" height="26" viewBox="0 0 32 32" aria-hidden="true"><path d="M16 3 4 29h6l6-13.5L22 29h6Z" fill="#FFFFFF"/><circle cx="16" cy="21.5" r="2.6" fill="#FF5A5F"/></svg>
+    <span>AOC</span>
+  </a>
+  <nav class="nav" aria-label="Menu chính">
+    <a href="#/overview" data-nav="overview">Tổng quan</a>
+    <a href="#/assistants" data-nav="assistants assistant onboard">Trợ lý</a>
+    <a href="#/activity" data-nav="activity">Hoạt động</a>
+    <a href="#/agents" data-nav="agents agent">Agent</a>
+    <a href="#/upgrade" data-nav="upgrade">Upgrade</a>
+    <details class="more" data-nav="mcp keys plane matrix map">
+      <summary>Công cụ</summary>
+      <div class="menu">
+        <a href="#/mcp"><b>MCP</b><span>Công cụ trợ lý gọi tới có chạy không</span></a>
+        <a href="#/keys"><b>Khoá riêng</b><span>Cán bộ nào đã có khoá nào</span></a>
+        <a href="#/plane"><b>Plane</b><span>Lấy key và gắn Plane cho trợ lý</span></a>
+        <a href="#/matrix"><b>Tài khoản chat</b><span>Tạo lại tài khoản chat bằng tay</span></a>
+        <a href="#/map"><b>Bản đồ chức năng</b><span>Màn hình, API và workflow nối với nhau thế nào</span></a>
+      </div>
+    </details>
+  </nav>
+  <div class="search" role="search">
+    <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="m11 11 3.5 3.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+    <input id="q" type="search" autocomplete="off" placeholder="Tìm trợ lý" aria-label="Tìm trợ lý theo họ tên hoặc tài khoản" aria-controls="qres">
+    <kbd>Ctrl K</kbd>
+    <div id="qres" class="qres" role="listbox" hidden></div>
+  </div>
+  <div class="me" title="Vai trò Keycloak">Cán bộ vận hành</div>
+</header>
+<main id="main" tabindex="-1"></main>
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+<script src="data.js"></script>
+<script src="app.js"></script>
+<script src="../version-switch.js"></script>
+</body>
+</html>

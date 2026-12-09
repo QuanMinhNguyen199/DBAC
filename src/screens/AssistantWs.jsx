@@ -30,7 +30,7 @@ export function KeyState({ value }) {
 }
 
 /* ======================================================================
- * T01. Giám sát › Danh sách trợ lý (gộp với tab Trợ lý cũ, 08/12/2026):
+ * T01. Trợ lý (tab chính từ 08/12/2026; trước là Giám sát › Danh sách trợ lý) (gộp với tab Trợ lý cũ, 08/12/2026):
  * trạng thái, bộ nhớ dài hạn, Agent; mở panel tại chỗ; chọn nhiều để Repair hoặc Upgrade.
  * Persona, MCP, Skills sửa chung ở Agent, không sửa riêng từng trợ lý.
  * ====================================================================== */
@@ -126,7 +126,7 @@ export function AssistantList() {
 export function AssistantDetail() {
   const { bots, fleet, id, sub, setSub, changeTab, can, events, openPanel, setSelection } = useApp()
   const bot = bots.find(b => b.key === id) ?? fleet.find(b => b.key === id)
-  if (!bot) return <Card><EmptyNote action={<Button onClick={() => changeTab('assistants')}>Về Danh sách trợ lý</Button>}>Không tìm thấy trợ lý này trong dữ liệu hiện tại.</EmptyNote></Card>
+  if (!bot) return <Card><EmptyNote action={<Button onClick={() => changeTab('assistants')}>Về danh sách trợ lý</Button>}>Không tìm thấy trợ lý này trong dữ liệu hiện tại.</EmptyNote></Card>
   const tab = sub || 'overview'
   const running = runningEventFor(events, bot.key)
   return (

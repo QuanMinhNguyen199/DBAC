@@ -47,7 +47,7 @@ function parseHash(hash) {
   const [path, query = ''] = hash.replace(/^#\/?/, '').split('?')
   const [route, id = '', sub = ''] = path.split('/').map(decodeURIComponent)
   const params = new URLSearchParams(query)
-  // Một danh sách trợ lý duy nhất trong Giám sát (08/12/2026): link cũ #/agents, #/memory mở cùng danh sách.
+  // Một danh sách trợ lý duy nhất ở tab Trợ lý (08/12/2026): link cũ #/agents, #/memory mở cùng danh sách.
   const tab = route === 'memory' || route === 'agents' ? 'assistants' : route
   const view = { tab: ROUTES.includes(tab) ? tab : 'overview', id, sub, ...EMPTY_FILTERS }
   for (const k of FILTER_KEYS) view[k] = params.get(k) ?? ''

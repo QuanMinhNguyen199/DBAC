@@ -5,12 +5,14 @@ import { ONBOARD_STEPS } from '../data.js'
 import { LOGIN_ACCOUNTS, TENANT } from '../tenant.js'
 import { TenantLogo } from './TenantLogo.jsx'
 import { LogoMark, LogoWord } from './Logo.jsx'
-import { MONITOR_ROUTES, NOTIFY_ACTIONS, SCENARIOS, useApp } from '../store.jsx'
-import { BotStatus, Button, Icon, IconButton, RESULT_ICON, SLIDE_MS, Select, Tabs, useKeepInView } from './ui.jsx'
+import { NOTIFY_ACTIONS, SCENARIOS, useApp } from '../store.jsx'
+import { BotStatus, Button, Icon, IconButton, RESULT_ICON, SLIDE_MS, Select, useKeepInView } from './ui.jsx'
 
 /* Workspace chính trên thanh trên; các workspace phụ nằm trong “Thêm” (quyết định người dùng 04/12/2026). */
 const NAV = [
-  { id: 'overview', label: 'Giám sát', match: [...MONITOR_ROUTES, 'assistant', 'onboard'] },
+  { id: 'overview', label: 'Tổng quan', match: ['overview'] },
+  { id: 'assistants', label: 'Trợ lý', match: ['assistants', 'assistant', 'onboard'] },
+  { id: 'activity', label: 'Hoạt động', match: ['activity'] },
   { id: 'agent', label: 'Agent', match: ['agent'] },
   { id: 'upgrade', label: 'Cấu hình & Upgrade', match: ['upgrade'] },
 ]
@@ -277,19 +279,16 @@ export function Freshness() {
   )
 }
 
-/** Khung Giám sát: Tổng quan, Danh sách trợ lý (gộp với tab Trợ lý cũ, 08/12/2026), Hoạt động. */
+/** Tổng quan, Trợ lý, Hoạt động là tab chính từ 08/12/2026 (bỏ mục Giám sát); giữ dòng thời điểm số liệu ở đầu ba màn này. */
+const MONITOR_TITLES = { overview: 'Tổng quan', assistants: 'Trợ lý', activity: 'Hoạt động' }
 export function MonitorLayout({ children }) {
-  const { tab, changeTab } = useApp()
+  const { tab } = useApp()
   return (
-    <>
-      <h1 className="sr-only">Giám sát trợ lý</h1>
-      <Tabs label="Giám sát" value={tab} onChange={id => changeTab(id)} asideInline
-        aside={<div className="flex items-center gap-1 text-[14px] text-muted"><Freshness /></div>} tabs={[
-        { id: 'overview', label: 'Tổng quan' },
-        { id: 'assistants', label: 'Danh sách trợ lý' },
-        { id: 'activity', label: 'Hoạt động' },
-      ]}>{children}</Tabs>
-    </>
+    <div key={tab} className="motion-enter flex flex-col gap-4">
+      <h1 className="sr-only">{MONITOR_TITLES[tab]}</h1>
+      <div className="flex items-center justify-end gap-1 text-[14px] text-muted"><Freshness /></div>
+      {children}
+    </div>
   )
 }
 

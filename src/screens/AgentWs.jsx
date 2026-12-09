@@ -365,7 +365,7 @@ function AgentAssistants({ agent }) {
           <option value="">Mọi phiên bản</option>
           {readyVersions(agent).map(v => <option key={v.name} value={v.name}>{v.name}</option>)}
         </Select>
-        <Button size="sm" onClick={() => changeTab('assistants', { agent: agent.code, version: ver })}>Mở trong Danh sách trợ lý<Icon name="arrow" /></Button>
+        <Button size="sm" onClick={() => changeTab('assistants', { agent: agent.code, version: ver })}>Xem trong Trợ lý<Icon name="arrow" /></Button>
       </div>
       <DataTable label="Trợ lý sử dụng Agent" rows={rows} rowKey={b => b.key} {...paging} unit="trợ lý"
         empty={<EmptyNote>Chưa có trợ lý dùng {ver ? `phiên bản ${ver}` : 'Agent này'}. Đây là trạng thái bình thường của bản vừa build.</EmptyNote>}

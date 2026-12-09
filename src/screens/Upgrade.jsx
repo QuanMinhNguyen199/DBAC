@@ -174,7 +174,7 @@ export default function Upgrade() {
       </Step>
       {selection.length > 0 && (
         <div role="region" aria-label="Trợ lý đã chọn để Upgrade" className="motion-enter sticky bottom-4 z-20 flex flex-wrap items-center gap-3 rounded-panel border border-line bg-surface px-5 py-3 shadow-[0_16px_40px_-16px_rgb(6_13_32/0.35)]">
-          <span className="min-w-0 flex-1 text-[15px]">
+          <span className="min-w-0 grow basis-[12rem] text-[15px]">
             <strong className="font-medium tabular-nums">{selection.length}</strong> trợ lý đã chọn
             {targetVersion ? <> → <Mono>{target.agent}</Mono> {target.version}</> : <span className="text-muted"> · chưa chọn phiên bản đích</span>}
           </span>

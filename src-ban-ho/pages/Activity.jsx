@@ -1,0 +1,81 @@
+import { Checkbox, Table } from '@mantine/core'
+import { RANGES, RUNS, actionLabel, byId, dmhm, inWindow, norm, rateItem, ts, unitLabel, NOW } from '../model.js'
+import { link, setParam, withParams } from '../router.js'
+import {
+  AsOf, Cmp, Empty, FilterChips, FilterSelect, Head, Hbars, Insight, Kpi2, Pager, ResultTag, SearchField, Tile, Tiles, WhoRun, WkDots, rowClick,
+} from '../ui.jsx'
+
+const SIZE = 20
+
+export default function Activity({ q }) {
+  const range = q.get('range') || '30d'
+  const rg = RANGES.find(r => r[0] === range) || RANGES[2], win = rg[2]
+  const text = norm(q.get('q') || ''), action = q.get('action') || '', result = q.get('result') || '', hide = q.get('hide') === '1'
+  const inWin = RUNS.filter(r => NOW - ts(r.started_at) <= win)
+  const list = inWin.filter(r => (!text || norm(r.display_name).includes(text) || norm(r.staff_id).includes(text))
+    && (!action || r.action === action) && (!result || r.result === result) && (!hide || r.action !== 'hkd_remind'))
+  const pages = Math.max(1, Math.ceil(list.length / SIZE))
+  const page = Math.min(Math.max(1, +q.get('page') || 1), pages)
+  const actions = [...new Set(RUNS.map(r => r.action))].sort((x, y) => actionLabel(x).localeCompare(actionLabel(y), 'vi'))
+  const failL = inWin.filter(r => r.result === 'failed')
+  const P = { '24h': 1, '7d': 7, '30d': 30 }[range] || 0, plabel = P === 1 ? '24 giờ trước' : `${P} ngày trước`
+  const prevW = P ? inWindow(RUNS, win, 2 * win) : null
+  const byA = {}; inWin.forEach(r => (byA[r.action] = (byA[r.action] || 0) + 1))
+
+  return (
+    <>
+      <Head title="Hoạt động" navTitle acts={<AsOf />} />
+      <Tiles>
+        <Tile title="Thao tác">
+          <Kpi2 big={<b className="big">{inWin.length}</b>} cmp={P ? <Cmp n={inWin.length} m={prevW.length} label={plabel} /> : null} viz={<WkDots list={inWin} />} />
+        </Tile>
+        <Tile title="Thất bại" go={['Xem', withParams({ result: 'failed' })]}>
+          <Kpi2 big={<b className={`big${failL.length ? ' bad' : ''}`}>{failL.length}</b>}
+            cmp={P ? <Cmp n={failL.length} m={prevW.filter(r => r.result === 'failed').length} lowerBetter label={plabel} /> : null} viz={<WkDots list={failL} red />} />
+        </Tile>
+        <Tile title="Theo loại thao tác">
+          <Hbars rows={Object.entries(byA).sort((x, y) => y[1] - x[1]).slice(0, 5).map(([k, n]) => [actionLabel(k), n, withParams({ action: k })])} />
+        </Tile>
+        <Insight key={range} items={[rateItem(inWin, prevW, plabel, withParams({ result: 'failed' }))]} />
+      </Tiles>
+
+      <section className="card">
+        <div className="tools">
+          <FilterChips param="result" value={result} items={[['', 'Mọi kết quả'], ['failed', 'Thất bại', 'bad'], ['success', 'Thành công', 'ok']]} />
+          <div className="filters">
+            <SearchField param="q" label="Họ tên hoặc tài khoản" />
+            <FilterSelect param="action" value={action} options={[['', 'Mọi thao tác'], ...actions.map(x => [x, actionLabel(x)])]} label="Thao tác" w={220} />
+            <FilterSelect param="range" value={range} options={RANGES.map(r => [r[0], r[1]])} label="Khoảng thời gian" w={150} />
+            <Checkbox className="fchk" label="Ẩn Nhắc hộ KD" checked={hide} onChange={e => setParam('hide', e.currentTarget.checked ? '1' : '')} />
+          </div>
+        </div>
+        {list.length ? (
+          <>
+            <Table.ScrollContainer minWidth={820} type="native">
+              <Table className="t fixact" highlightOnHover verticalSpacing={0} horizontalSpacing={0}>
+                <Table.Thead>
+                  <Table.Tr><Table.Th>Lúc</Table.Th><Table.Th>Thao tác</Table.Th><Table.Th>Trợ lý</Table.Th><Table.Th>Đơn vị</Table.Th><Table.Th>Kết quả</Table.Th></Table.Tr>
+                </Table.Thead>
+                <Table.Tbody>
+                  {list.slice((page - 1) * SIZE, page * SIZE).map((r, i) => {
+                    const href = r.staff_id && byId.has(r.staff_id) ? link('assistant', r.staff_id) : null
+                    return (
+                      <Table.Tr key={`${r.started_at}-${r.staff_id}-${i}`} className={href ? 'rowlink' : undefined} onClick={href ? rowClick(href) : undefined}>
+                        <Table.Td className="nowrap muted">{dmhm(r.started_at)}</Table.Td>
+                        <Table.Td><b className="w5">{actionLabel(r.action)}</b></Table.Td>
+                        <Table.Td><WhoRun r={r} /></Table.Td>
+                        <Table.Td className="muted">{r.tenant ? unitLabel(r.tenant) : ''}</Table.Td>
+                        <Table.Td><ResultTag r={r.result} /></Table.Td>
+                      </Table.Tr>
+                    )
+                  })}
+                </Table.Tbody>
+              </Table>
+            </Table.ScrollContainer>
+            <Pager total={list.length} page={page} size={SIZE} />
+          </>
+        ) : <Empty>Không có lần chạy nào trong {rg[1].toLowerCase()}. <a href={link('activity', null, { range: 'all' })}>Xem toàn bộ</a></Empty>}
+      </section>
+    </>
+  )
+}

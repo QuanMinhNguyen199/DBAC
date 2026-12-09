@@ -101,8 +101,9 @@ function EventList({ list }) {
 /* ---------- D05: chi tiết trợ lý ---------- */
 
 function BotView({ id }) {
-  const { bots, fleet, events, can, openPanel, sources, snapshot, goFromPanel } = useApp()
+  const { bots, fleet, events, can, openPanel, sources, snapshot, goFromPanel, setSelection } = useApp()
   const bot = bots.find(b => b.key === id) ?? fleet.find(b => b.key === id)
+  const upgradable = bots.some(b => b.key === id)
   if (!bot) return <Head title="Không tìm thấy trợ lý" sub="Trợ lý này không có trong dữ liệu hiện tại." />
   const running = runningEventFor(events, bot.key)
   const slug = accountSlug(bot)
@@ -134,6 +135,8 @@ function BotView({ id }) {
           ) : can.act ? (
             <div className="flex flex-wrap gap-2">
               {bot.status === 'inactive' && <Button variant="primary" onClick={() => openPanel('confirm', bot.key)}><Icon name="wrench" />Repair</Button>}
+              {/* Upgrade dùng luồng chung: chọn sẵn trợ lý này, chọn phiên bản đích và xác nhận ở màn Upgrade. */}
+              {upgradable && <Button onClick={() => { setSelection([bot.key]); goFromPanel('upgrade') }}><Icon name="upgrade" />Upgrade…</Button>}
               {/* Reset là thao tác ít dùng: nút thường, màu cảnh báo chỉ ở bước xác nhận. */}
               <Button onClick={() => openPanel('reset', bot.key)}><Icon name="reset" />Reset…</Button>
             </div>
