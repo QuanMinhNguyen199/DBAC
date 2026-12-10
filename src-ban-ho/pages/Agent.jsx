@@ -186,14 +186,14 @@ export default function Agent({ id, q }) {
           )}
         </div>
         {tab === 'mcp' ? <McpPanel g={g} view={view} /> : (
-          <Table.ScrollContainer minWidth={820} type="native">
-            <Table className="t fx fx-ag" verticalSpacing={0} horizontalSpacing={0}>
-              <Table.Thead><Table.Tr><Table.Th>Trợ lý</Table.Th><Table.Th>Đơn vị</Table.Th><Table.Th>Trạng thái</Table.Th><Table.Th>Phiên bản</Table.Th></Table.Tr></Table.Thead>
-              <Table.Tbody>
+          <Table.ScrollContainer minWidth={820} type="native" className="stackwrap">
+            <Table className="t fx fx-ag stack" role="table" verticalSpacing={0} horizontalSpacing={0}>
+              <Table.Thead role="rowgroup"><Table.Tr role="row"><Table.Th role="columnheader">Trợ lý</Table.Th><Table.Th role="columnheader">Đơn vị</Table.Th><Table.Th role="columnheader">Trạng thái</Table.Th><Table.Th role="columnheader">Phiên bản</Table.Th></Table.Tr></Table.Thead>
+              <Table.Tbody role="rowgroup">
                 {list.map(a => (
-                  <Table.Tr key={a.id} className="rowlink" onClick={rowClick(aLink(a))}>
-                    <Table.Td><Who a={a} /></Table.Td><Table.Td className="muted">{unitLabel(a.unit)}</Table.Td>
-                    <Table.Td><StatusTag a={a} /></Table.Td><Table.Td className="muted">{a.agent_version || ''}</Table.Td>
+                  <Table.Tr key={a.id} role="row" className="rowlink" onClick={rowClick(aLink(a))}>
+                    <Table.Td role="cell" className="c-who"><Who a={a} /></Table.Td><Table.Td role="cell" className="muted" data-label="Đơn vị">{unitLabel(a.unit)}</Table.Td>
+                    <Table.Td role="cell" className="c-st"><StatusTag a={a} /></Table.Td><Table.Td role="cell" className="muted" data-label="Phiên bản">{a.agent_version || ''}</Table.Td>
                   </Table.Tr>
                 ))}
               </Table.Tbody>

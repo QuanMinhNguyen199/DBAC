@@ -195,6 +195,54 @@ export function Login() {
   )
 }
 
+/* ---------- thanh tab dưới đáy (mobile) ----------
+   Màn hẹp: năm mục chính rời xuống đáy thành thanh tab cố định, mỗi mục là icon kèm nhãn ngắn bên dưới
+   (nhãn giúp nhận ra mục, không bỏ). Chỉ để điều hướng, không chứa hành động. Mục đang mở: icon đặc trong ô nền sáng
+   + nhãn đậm, không chỉ dựa vào màu. Công cụ chuyển thành nút icon trên thanh trên. */
+const P = { fill: 'none', stroke: 'currentColor', strokeWidth: 1.7, strokeLinecap: 'round', strokeLinejoin: 'round' }
+const TAB_ICON = {
+  overview: on => <><rect x="3.5" y="3.5" width="7" height="7" rx="1.5" {...P} fill={on ? 'currentColor' : 'none'} /><rect x="13.5" y="3.5" width="7" height="7" rx="1.5" {...P} /><rect x="3.5" y="13.5" width="7" height="7" rx="1.5" {...P} /><rect x="13.5" y="13.5" width="7" height="7" rx="1.5" {...P} fill={on ? 'currentColor' : 'none'} /></>,
+  assistants: on => <><circle cx="9" cy="8" r="3.5" {...P} fill={on ? 'currentColor' : 'none'} /><path d="M2.75 19.5c.8-3.3 3.2-5 6.25-5s5.45 1.7 6.25 5" {...P} /><path d="M15.5 4.75a3.25 3.25 0 0 1 0 6.5M17.5 14.6c1.9.6 3.2 2.2 3.75 4.9" {...P} /></>,
+  activity: on => <><path d="M3 12h4l2.5-6 5 12 2.5-6h4" {...P} strokeWidth={on ? 2.3 : 1.7} /></>,
+  agents: on => <><path d="M12 3 20 7.5v9L12 21l-8-4.5v-9Z" {...P} fill={on ? 'currentColor' : 'none'} /><path d="m4 7.5 8 4.5 8-4.5M12 12v9" {...P} stroke={on ? 'var(--topbar)' : 'currentColor'} /></>,
+  upgrade: on => <><circle cx="12" cy="12" r="8.5" {...P} fill={on ? 'currentColor' : 'none'} /><path d="M12 16.5v-8M8.5 11.5 12 8l3.5 3.5" {...P} stroke={on ? 'var(--topbar)' : 'currentColor'} /></>,
+}
+
+export function TabBar({ route }) {
+  const current = NAV.find(n => n[2].includes(route))?.[0]
+  return (
+    <nav className="tabbar" aria-label="Menu chính">
+      {NAV.map(([id, label]) => {
+        const on = current === id
+        return (
+          <a key={id} href={navLink(id)} aria-current={on ? 'page' : undefined} className={on ? 'on' : undefined}>
+            <span className="tb-ic"><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true">{TAB_ICON[id](on)}</svg></span>
+            <span className="tb-l">{label}</span>
+          </a>
+        )
+      })}
+    </nav>
+  )
+}
+
+/** Công cụ trên màn hẹp: nút icon trên thanh trên, mở cùng danh sách như menu Công cụ của desktop. */
+function ToolsButton({ route }) {
+  const on = TOOLS.some(t => t[0] === route)
+  return (
+    <Menu position="bottom-end" offset={8} width={220} radius="lg" shadow="lg">
+      <Menu.Target>
+        <UnstyledButton className={`tools-btn${on ? ' on' : ''}`} aria-label="Công cụ" title="Công cụ">
+          <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.2L4 16.8 7.2 20l5.3-5.3a4 4 0 0 0 5.2-5.4l-2.6 2.6-2.4-.6-.6-2.4Z" {...P} /></svg>
+        </UnstyledButton>
+      </Menu.Target>
+      <Menu.Dropdown>
+        {TOOLS.map(([id, label]) => <Menu.Item key={id} component="a" href={navLink(id)} aria-current={route === id ? 'page' : undefined}>{label}</Menu.Item>)}
+      </Menu.Dropdown>
+    </Menu>
+  )
+}
+
+
 export function Topbar({ route }) {
   return (
     <header className="top">
@@ -205,6 +253,7 @@ export function Topbar({ route }) {
       <Nav route={route} />
       <Search />
       {window.AOC?.demo && <div className="me" title="Tên, tài khoản, email và địa chỉ đều là giả">Dữ liệu minh họa</div>}
+      <ToolsButton route={route} />
       <Profile />
     </header>
   )

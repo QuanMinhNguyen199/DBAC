@@ -64,21 +64,21 @@ export default function Activity({ q }) {
         </div>
         {list.length ? (
           <>
-            <Table.ScrollContainer minWidth={820} type="native">
-              <Table className="t fixact" highlightOnHover verticalSpacing={0} horizontalSpacing={0}>
-                <Table.Thead>
-                  <Table.Tr><Table.Th>Lúc</Table.Th><Table.Th>Thao tác</Table.Th><Table.Th>Trợ lý</Table.Th><Table.Th>Đơn vị</Table.Th><Table.Th>Kết quả</Table.Th></Table.Tr>
+            <Table.ScrollContainer minWidth={820} type="native" className="stackwrap">
+              <Table className="t fixact stack" role="table" highlightOnHover verticalSpacing={0} horizontalSpacing={0}>
+                <Table.Thead role="rowgroup">
+                  <Table.Tr role="row"><Table.Th role="columnheader">Lúc</Table.Th><Table.Th role="columnheader">Thao tác</Table.Th><Table.Th role="columnheader">Trợ lý</Table.Th><Table.Th role="columnheader">Đơn vị</Table.Th><Table.Th role="columnheader">Kết quả</Table.Th></Table.Tr>
                 </Table.Thead>
-                <Table.Tbody>
+                <Table.Tbody role="rowgroup">
                   {list.slice((page - 1) * SIZE, page * SIZE).map((r, i) => {
                     const href = r.staff_id && byId.has(r.staff_id) ? link('assistant', r.staff_id) : null
                     return (
-                      <Table.Tr key={`${r.started_at}-${r.staff_id}-${i}`} className={href ? 'rowlink' : undefined} onClick={href ? rowClick(href) : undefined}>
-                        <Table.Td className="nowrap muted">{dmhm(r.started_at)}</Table.Td>
-                        <Table.Td><b className="w5">{actionLabel(r.action)}</b></Table.Td>
-                        <Table.Td><WhoRun r={r} /></Table.Td>
-                        <Table.Td className="muted">{r.tenant ? unitLabel(r.tenant) : ''}</Table.Td>
-                        <Table.Td><ResultTag r={r.result} /></Table.Td>
+                      <Table.Tr key={`${r.started_at}-${r.staff_id}-${i}`} role="row" className={href ? 'rowlink' : undefined} onClick={href ? rowClick(href) : undefined}>
+                        <Table.Td role="cell" className="nowrap muted" data-label="Lúc">{dmhm(r.started_at)}</Table.Td>
+                        <Table.Td role="cell" className="c-who"><b className="w5">{actionLabel(r.action)}</b></Table.Td>
+                        <Table.Td role="cell" data-label="Trợ lý"><WhoRun r={r} /></Table.Td>
+                        <Table.Td role="cell" className="muted" data-label="Đơn vị">{r.tenant ? unitLabel(r.tenant) : ''}</Table.Td>
+                        <Table.Td role="cell" className="c-st"><ResultTag r={r.result} /></Table.Td>
                       </Table.Tr>
                     )
                   })}

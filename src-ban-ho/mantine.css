@@ -67,6 +67,7 @@
   .kchip .x::before, .kchip .x::after { content: ""; position: absolute; left: 4px; top: -1px; width: 1.5px; height: 12px; background: currentColor; transform: rotate(45deg); }
   .kchip .x::after { transform: rotate(-45deg); }
   .filters .f-search { width: 280px; }
+  .f-sel { width: var(--fw, 180px); }
   .card .mantine-Input-input, .bx .mantine-Input-input { border-color: var(--field-line); font-size: 0.9375rem; }
   .card .mantine-Input-input:hover { border-color: var(--ink-2); }
   .card .mantine-Input-input:focus { border-color: var(--blue); }
@@ -252,4 +253,60 @@
     .ilink { background: var(--btn-pri); color: var(--btn-pri-ink); border-color: var(--btn-pri); }
     .b-ins.linked:hover .ilink { background: var(--btn-pri-hover); }
   }
+  /* ---------- màn hẹp: thanh tab dưới đáy, không hiện thanh cuộn ----------
+     Năm mục chính rời từ thanh trên xuống đáy (icon + nhãn ngắn), Công cụ thành nút icon trên thanh trên.
+     Thanh tab cùng màu thanh trên (khung "bìa hồ sơ" ôm trên và dưới), chừa vùng an toàn của máy có tai thỏ/thanh home.
+     Mọi thứ cố định ở đáy (thanh chờ Upgrade, thanh chọn, thông báo, nút đổi bản) nâng lên trên thanh tab. */
+  .tabbar, .tools-btn, .seg-select, .upbar-wrap { display: none; }
+  @media (max-width: 40em) {
+    :root { --tabbar-h: calc(3.5rem + env(safe-area-inset-bottom, 0px)); }
+    html { scroll-padding-bottom: calc(var(--tabbar-h) + 1rem); scrollbar-gutter: auto; }
+    /* mobile không hiện thanh cuộn ở đâu cả, vẫn cuộn được bằng chạm/vuốt */
+    html, body, * { scrollbar-width: none; }
+    .top { padding-top: max(10px, env(safe-area-inset-top, 0px)); padding-bottom: 10px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+    .top .nav { display: none; }
+    /* nhóm lọc chọn một: ô chọn thả xuống thay dải nút trượt, không kéo ngang */
+    .seg-scroll { display: none; }
+    .seg-select { display: block; margin-bottom: 12px; }
+    /* mọi ô lọc trong khung rộng hết khung, thẳng hàng với ô tìm */
+    .filters .f-sel, .filters .f-search { width: 100%; }
+    /* điện thoại không dùng phím tắt: bỏ gợi ý Ctrl K để ô tìm đủ chỗ cho chữ */
+    .top .search .mantine-Input-section[data-position="right"] { display: none; }
+    .top .search .mantine-Input-input { padding-inline-end: 12px; }
+    .tools-btn { display: grid; flex: none; place-items: center; order: 2; width: 36px; height: 36px; border-radius: 50%; color: #fff; background: rgba(255,255,255,.1);
+      transition: background-color var(--dur-fast) var(--ease-out); }
+    .tools-btn:hover, .tools-btn[aria-expanded="true"] { background: rgba(255,255,255,.2); }
+    .tools-btn.on { box-shadow: inset 0 0 0 1.5px #fff; }
+    .tabbar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 25; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr));
+      padding: 4px max(4px, env(safe-area-inset-right, 0px)) env(safe-area-inset-bottom, 0px) max(4px, env(safe-area-inset-left, 0px));
+      background: var(--topbar); border-top: 1px solid rgba(255,255,255,.08); }
+    .tabbar a { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 3.25rem; padding: 2px 0;
+      color: rgba(255,255,255,.72); font-size: 0.75rem; line-height: 1.2; text-align: center; -webkit-tap-highlight-color: transparent; }
+    .tabbar a:hover { text-decoration: none; color: #fff; }
+    .tabbar a:focus-visible { outline: 2px solid #fff; outline-offset: -2px; border-radius: 10px; }
+    .tb-ic { display: grid; place-items: center; width: 3.5rem; height: 1.875rem; border-radius: 999px; transition: background-color var(--dur-fast) var(--ease-out); }
+    .tb-l { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .tabbar a.on { color: #fff; font-weight: 600; }
+    .tabbar a.on .tb-ic { background: rgba(255,255,255,.16); }
+    main { padding-bottom: calc(var(--tabbar-h) + 48px); }
+    body:has(.uptray-wrap) main { padding-bottom: calc(var(--tabbar-h) + 176px); }
+    .uptray-wrap { bottom: calc(var(--tabbar-h) + 12px); }
+    .selbar-zone { bottom: calc(var(--tabbar-h) + 8px); }
+    .toast-zone { bottom: calc(var(--tabbar-h) + 12px); }
+    body:has(.uptray-wrap) .toast-zone { bottom: calc(var(--tabbar-h) + 132px); }
+    /* thanh Upgrade (trang Upgrade): cùng chỗ, cùng kiểu với khay chờ Upgrade */
+    .upbar-wrap { display: block; position: fixed; left: 0; right: 0; bottom: calc(var(--tabbar-h) + 12px); z-index: 30; padding: 0 12px 0 64px; pointer-events: none; }
+    body:has(.upbar-wrap) main { padding-bottom: calc(var(--tabbar-h) + 176px); }
+    body:has(.upbar-wrap) .toast-zone { bottom: calc(var(--tabbar-h) + 132px); }
+    .ub-sum { flex: 1 1 0; min-width: 0; margin: 0; padding: 4px 4px 0; font-size: 0.9375rem; line-height: 1.4; color: #fff; }
+    .ub-sum b { font-weight: 600; }
+    .upside h2:focus { outline: none; } .upside h2:focus-visible { outline: 2px solid var(--blue); outline-offset: 4px; border-radius: 4px; }
+    /* nút đổi bản (công cụ dev, vẽ trong shadow DOM): CSS ngoài trang thắng :host nên nâng được mà không sửa file */
+    #aoc-version-switch { bottom: calc(var(--tabbar-h) + 12px); }
+  }
+  /* trình duyệt chưa có scrollbar-width (Safari cũ): ẩn bằng thuộc tính webkit */
+  @supports not (scrollbar-width: none) {
+    @media (max-width: 40em) { *::-webkit-scrollbar { display: none; } }
+  }
+  @media (max-width: 40em) and (forced-colors: active) { .tabbar a.on .tb-l { text-decoration: underline; } }
 }

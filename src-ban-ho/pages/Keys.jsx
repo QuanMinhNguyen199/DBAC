@@ -42,17 +42,17 @@ export default function Keys({ q }) {
         </div>
         {list.length ? (
           <>
-            <Table.ScrollContainer minWidth={300 + defs.length * 140} type="native">
-              <Table className="t fx fx-keys" verticalSpacing={0} horizontalSpacing={0}>
-                <Table.Thead>
-                  <Table.Tr><Table.Th>Cán bộ</Table.Th><Table.Th>Đơn vị</Table.Th>
-                    {defs.map(k => <Table.Th key={k.key} title={`MCP ${k.mcp_name}. ${k.scope === 'system' ? 'Dùng chung toàn hệ thống' : 'Theo từng cán bộ'}`}>{k.label}</Table.Th>)}</Table.Tr>
+            <Table.ScrollContainer minWidth={300 + defs.length * 140} type="native" className="stackwrap">
+              <Table className="t fx fx-keys stack" role="table" verticalSpacing={0} horizontalSpacing={0}>
+                <Table.Thead role="rowgroup">
+                  <Table.Tr role="row"><Table.Th role="columnheader">Cán bộ</Table.Th><Table.Th role="columnheader">Đơn vị</Table.Th>
+                    {defs.map(k => <Table.Th key={k.key} role="columnheader" title={`MCP ${k.mcp_name}. ${k.scope === 'system' ? 'Dùng chung toàn hệ thống' : 'Theo từng cán bộ'}`}>{k.label}</Table.Th>)}</Table.Tr>
                 </Table.Thead>
-                <Table.Tbody>
+                <Table.Tbody role="rowgroup">
                   {list.slice((page - 1) * SIZE, page * SIZE).map(a => (
-                    <Table.Tr key={a.id} className="rowlink" onClick={rowClick(aLink(a))}>
-                      <Table.Td><Who a={a} /></Table.Td><Table.Td className="muted">{unitLabel(a.unit)}</Table.Td>
-                      {defs.map(k => <Table.Td key={k.key}>{cell(a.keys[k.key])}</Table.Td>)}
+                    <Table.Tr key={a.id} role="row" className="rowlink" onClick={rowClick(aLink(a))}>
+                      <Table.Td role="cell" className="c-who"><Who a={a} /></Table.Td><Table.Td role="cell" className="muted" data-label="Đơn vị">{unitLabel(a.unit)}</Table.Td>
+                      {defs.map(k => <Table.Td key={k.key} role="cell" data-label={k.label}>{cell(a.keys[k.key])}</Table.Td>)}
                     </Table.Tr>
                   ))}
                 </Table.Tbody>

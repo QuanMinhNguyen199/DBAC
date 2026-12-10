@@ -38,26 +38,27 @@ export default function Plane({ q }) {
           <div className="filters"><SearchField param="q" label="Họ tên hoặc tài khoản" /></div>
         </div>
         {rows.length ? (
-          <Table.ScrollContainer minWidth={1000} type="native">
-            <Table className="t fx fx-plane" verticalSpacing={0} horizontalSpacing={0}>
-              <Table.Thead>
-                <Table.Tr>
-                  <Table.Th w={52}><Checkbox aria-label="Chọn cả danh sách đang lọc" checked={allRows} indeterminate={!allRows && someRows} onChange={e => toggle(rows.map(p => p.staff_id), e.currentTarget.checked)} /></Table.Th>
-                  <Table.Th>Trợ lý</Table.Th><Table.Th>Trạng thái Plane</Table.Th><Table.Th>Email Plane</Table.Th><Table.Th>Workspace</Table.Th><Table.Th>Lấy key lúc</Table.Th>
+          <Table.ScrollContainer minWidth={1000} type="native" className="stackwrap">
+            <Table className="t fx fx-plane stack" role="table" verticalSpacing={0} horizontalSpacing={0}>
+              <Table.Thead role="rowgroup">
+                <Table.Tr role="row">
+                  {/* màn hẹp: chỉ ô "chọn cả" ở lại, kèm chữ để biết nó chọn gì */}
+                  <Table.Th w={52} role="columnheader" className="c-pickall"><Checkbox id="plane-all" aria-label="Chọn cả danh sách đang lọc" checked={allRows} indeterminate={!allRows && someRows} onChange={e => toggle(rows.map(p => p.staff_id), e.currentTarget.checked)} /><label htmlFor="plane-all" className="pickall-l" aria-hidden="true">Chọn cả danh sách</label></Table.Th>
+                  <Table.Th role="columnheader">Trợ lý</Table.Th><Table.Th role="columnheader">Trạng thái Plane</Table.Th><Table.Th role="columnheader">Email Plane</Table.Th><Table.Th role="columnheader">Workspace</Table.Th><Table.Th role="columnheader">Lấy key lúc</Table.Th>
                 </Table.Tr>
               </Table.Thead>
-              <Table.Tbody>
+              <Table.Tbody role="rowgroup">
                 {rows.map(p => {
                   const a = byId.get(p.staff_id), on = sel.has(p.staff_id)
                   const [k, l] = PL[p.state] || ['none', p.state]
                   return (
-                    <Table.Tr key={p.staff_id} className={`rowpick${on ? ' sel' : ''}`} onClick={rowToggle(() => toggle([p.staff_id]))}>
-                      <Table.Td><Checkbox aria-label={`Chọn ${p.display_name}`} checked={on} onChange={e => toggle([p.staff_id], e.currentTarget.checked)} /></Table.Td>
-                      <Table.Td>{a ? <Who a={a} plain /> : p.display_name}</Table.Td>
-                      <Table.Td><Tag kind={k}>{l}</Tag></Table.Td>
-                      <Table.Td className="muted">{p.plane_email || '—'}</Table.Td>
-                      <Table.Td className="muted">{p.workspace_slug || '—'}</Table.Td>
-                      <Table.Td className="muted">{p.synced_at ? dmhm(p.synced_at) : '—'}</Table.Td>
+                    <Table.Tr key={p.staff_id} role="row" className={`rowpick${on ? ' sel' : ''}`} onClick={rowToggle(() => toggle([p.staff_id]))}>
+                      <Table.Td role="cell" className="c-pick"><Checkbox aria-label={`Chọn ${p.display_name}`} checked={on} onChange={e => toggle([p.staff_id], e.currentTarget.checked)} /></Table.Td>
+                      <Table.Td role="cell" className="c-who">{a ? <Who a={a} plain /> : p.display_name}</Table.Td>
+                      <Table.Td role="cell" className="c-st"><Tag kind={k}>{l}</Tag></Table.Td>
+                      <Table.Td role="cell" className="muted" data-label="Email Plane">{p.plane_email || '—'}</Table.Td>
+                      <Table.Td role="cell" className="muted" data-label="Workspace">{p.workspace_slug || '—'}</Table.Td>
+                      <Table.Td role="cell" className="muted" data-label="Lấy key lúc">{p.synced_at ? dmhm(p.synced_at) : '—'}</Table.Td>
                     </Table.Tr>
                   )
                 })}

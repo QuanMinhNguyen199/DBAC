@@ -88,14 +88,14 @@ export default function Assistant({ id, q }) {
           </div>
           {mine.length ? (
             <>
-              <Table.ScrollContainer minWidth={320} type="native">
-                <Table className="t log3" verticalSpacing={0} horizontalSpacing={0}>
-                  <Table.Tbody>
+              <Table.ScrollContainer minWidth={320} type="native" className="stackwrap">
+                <Table className="t log3 stack" role="table" verticalSpacing={0} horizontalSpacing={0}>
+                  <Table.Tbody role="rowgroup">
                     {shown.map((r, i) => (
-                      <Table.Tr key={`${r.started_at}-${i}`}>
-                        <Table.Td className="nowrap muted">{dmhm(r.started_at)}</Table.Td>
-                        <Table.Td><b className="w5">{actionLabel(r.action)}</b></Table.Td>
-                        <Table.Td><ResultTag r={r.result} /></Table.Td>
+                      <Table.Tr key={`${r.started_at}-${i}`} role="row">
+                        <Table.Td role="cell" className="nowrap muted" data-label="Lúc">{dmhm(r.started_at)}</Table.Td>
+                        <Table.Td role="cell" className="c-who"><b className="w5">{actionLabel(r.action)}</b></Table.Td>
+                        <Table.Td role="cell" className="c-st"><ResultTag r={r.result} /></Table.Td>
                       </Table.Tr>
                     ))}
                   </Table.Tbody>

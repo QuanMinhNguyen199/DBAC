@@ -394,7 +394,8 @@ export function Insight({ items, cls = 's3' }) {
 /* ---------- bộ lọc ---------- */
 const ALL = '__all'
 /** Nhóm lọc chọn một (Mantine SegmentedControl): nền navy trượt sang lựa chọn mới, chỉ chữ, không chấm màu, không số đếm.
-    Chỉ báo đổi ngay; danh sách bên dưới vẽ lại trong transition nên không chặn khung hình. Màn hẹp thì cuộn ngang trong vùng riêng. */
+    Chỉ báo đổi ngay; danh sách bên dưới vẽ lại trong transition nên không chặn khung hình.
+    Mobile (<= 40em) thay bằng ô chọn thả xuống cùng giá trị, để không phải kéo ngang; CSS ẩn một trong hai nên desktop không đổi. */
 export function FilterChips({ param, items, label = 'Lọc' }) {
   // đọc URL hiện tại (không qua giá trị trì hoãn của trang) để chỉ báo không nhảy ngược một nhịp
   const { q } = useRoute()
@@ -402,13 +403,19 @@ export function FilterChips({ param, items, label = 'Lọc' }) {
   const [pending, start] = useTransition()
   const [optimistic, setOptimistic] = useState(null)
   const shown = pending && optimistic ? optimistic : (q.get(param) || first)
+  const pick = v => { setOptimistic(v); start(() => setParam(param, v === first ? '' : v)) }
   return (
+    <>
     <div className="seg-scroll">
       <SegmentedControl className="seg-filter" radius="xl" aria-label={label} value={shown} withItemsBorders={false}
         transitionDuration={220} transitionTimingFunction="cubic-bezier(.22, 1, .36, 1)"
         data={items.map(([v, l]) => ({ value: v || ALL, label: l }))}
-        onChange={v => { setOptimistic(v); start(() => setParam(param, v === first ? '' : v)) }} />
+        onChange={pick} />
     </div>
+    <Select className="seg-select" aria-label={label} value={shown} allowDeselect={false} checkIconPosition="right"
+      comboboxProps={{ transitionProps: { transition: 'fade-down', duration: 150 } }}
+      data={items.map(([v, l]) => ({ value: v || ALL, label: l }))} onChange={v => v && pick(v)} />
+    </>
   )
 }
 
@@ -423,9 +430,10 @@ export function SearchField({ param, label }) {
   )
 }
 
+/** Ô lọc thả xuống. Desktop rộng theo w; mobile (<= 40em) rộng hết khung, đặt qua biến CSS để media query ghi đè được. */
 export function FilterSelect({ param, value, options, label, w = 180 }) {
   return (
-    <Select aria-label={label} w={w} value={value} data={options.map(([v, l]) => ({ value: v, label: l }))}
+    <Select className="f-sel" style={{ "--fw": `${w}px` }} aria-label={label} value={value} data={options.map(([v, l]) => ({ value: v, label: l }))}
       onChange={v => setParam(param, v)} />
   )
 }

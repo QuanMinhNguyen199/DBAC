@@ -292,8 +292,10 @@ a.who:hover { text-decoration: none; } a.who:hover b { color: var(--blue); }
 .clip { display: block; max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .dept { display: block; max-width: 16.25rem; overflow-wrap: anywhere; }
 
-/* Bảng xếp khối trên màn hẹp (Trợ lý). Hàng đầu: tên + tài khoản | trạng thái. Các ô có data-label xếp dưới, kèm nhãn.
-   Đầu bảng chỉ giữ các nút sắp xếp, thành một hàng nút phía trên danh sách. */
+/* Bảng xếp khối trên màn hẹp (mọi bảng có .stack). Hàng đầu: [ô chọn] | tên (.c-who) | trạng thái (.c-st).
+   Các ô có data-label xếp dưới, kèm nhãn; ô rỗng ẩn. Đầu bảng chỉ giữ nút sắp xếp hoặc ô "chọn cả", không có thì ẩn.
+   Desktop không đổi: mọi quy tắc nằm trong media query, .pickall-l mặc định ẩn. */
+.pickall-l { display: none; }
 @media (max-width: 40em) {
   .stackwrap .mantine-TableScrollContainer-scrollContainerInner { min-width: 0; }
   .t.stack .two > *, .t.stack .dept { white-space: normal; }
@@ -307,10 +309,27 @@ a.who:hover { text-decoration: none; } a.who:hover b { color: var(--blue); }
   .t.stack > tbody > tr > td { display: block; padding: 0; border: 0; }
   .t.stack > tbody > tr > td.c-who { grid-column: 1; grid-row: 1; }
   .t.stack > tbody > tr > td.c-st { grid-column: 2; grid-row: 1; justify-self: end; }
-  .t.stack > tbody > tr > td[data-label] { grid-column: 1 / -1; display: grid; grid-template-columns: 7.5rem minmax(0, 1fr); gap: 12px; align-items: baseline; }
+  .t.stack > tbody > tr > td[data-label] { grid-column: 1 / -1; display: grid; grid-template-columns: 7.5rem minmax(0, 1fr); gap: 4px 12px; align-items: baseline; }
   .t.stack > tbody > tr > td[data-label]::before { content: attr(data-label); color: var(--ink-2); font-size: 0.875rem; }
   .t.stack .dept { max-width: none; }
-  .t.stack > tbody > tr.rowlink:hover { background: var(--hover); }
+  .t.stack > tbody > tr.rowlink:hover, .t.stack > tbody > tr.rowpick:hover { background: var(--hover); }
+  .t.stack > tbody > tr.rowpick.sel:hover { background: var(--sel-hover); }
+  .t.stack > tbody > tr > td[role] { width: auto; text-align: left; }
+  .t.stack > tbody > tr > td[data-label]:empty { display: none; }
+  .t.stack > thead:not(:has(th[aria-sort], th.c-pickall)) { display: none; }
+  .t.stack > thead th.c-pickall { display: flex; align-items: center; gap: 8px; width: auto; padding: 0; border: 0; }
+  .t.stack .pickall-l { display: inline; font-size: 0.875rem; font-weight: 400; color: var(--ink-2); white-space: nowrap; cursor: pointer; }
+  .t.stack > tbody > tr > td[data-label] > * { grid-column: 2; }
+  /* dòng có ô chọn: thêm cột trái cho checkbox, các dòng nhãn thẳng hàng với tên */
+  .t.stack > tbody > tr:has(> td.c-pick) { grid-template-columns: auto minmax(0, 1fr) auto; }
+  .t.stack > tbody > tr > td.c-pick { grid-column: 1; grid-row: 1; align-self: start; padding-top: 2px; }
+  .t.stack > tbody > tr:has(> td.c-pick) > td.c-who { grid-column: 2; }
+  .t.stack > tbody > tr:has(> td.c-pick) > td.c-st { grid-column: 3; }
+  .t.stack > tbody > tr:has(> td.c-pick) > td[data-label] { grid-column: 2 / -1; }
+  /* dòng chi tiết mở rộng (MCP) chiếm trọn khối */
+  .t.stack > tbody > tr.detail { display: block; }
+  .t.stack > tbody > tr.detail > td { padding: 0; }
+  .t.stack .mini-wrap { flex-wrap: wrap; row-gap: 4px; } .t.stack .mini-wrap .nowrap { white-space: normal; }
 }
 .chk { width: 18px; height: 18px; margin: 0; accent-color: var(--blue); cursor: pointer; }
 .fchk { display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 4px; color: var(--ink-2); cursor: pointer; }

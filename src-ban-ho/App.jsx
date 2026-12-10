@@ -1,6 +1,6 @@
 import { useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import { parse, rememberQuery, saveScroll, takeRestore, useRoute } from './router.js'
-import { Login, Topbar } from './Shell.jsx'
+import { Login, Topbar, TabBar } from './Shell.jsx'
 import { AppState, UpTray, useApp } from './ui.jsx'
 import Overview from './pages/Overview.jsx'
 import Assistants from './pages/Assistants.jsx'
@@ -79,6 +79,7 @@ export default function App() {
         {page}
       </main>
       {(navRoute === 'assistants' || navRoute === 'assistant') && <UpTray />}
+      <TabBar route={navRoute} />
       </Gate>
     </AppState>
   )

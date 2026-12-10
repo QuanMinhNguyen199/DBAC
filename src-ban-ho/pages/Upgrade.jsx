@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, useRef } from 'react'
 import { Button, Checkbox, Select, Table } from '@mantine/core'
 import { AGENTS, D, LEGACY, MAX_CONC, UNIT_ORDER, agentOptions, byId, byName, filterAssistants, mask, unitLabel, unitOptions } from '../model.js'
 import { setParam } from '../router.js'
@@ -70,6 +70,16 @@ export default function Upgrade({ q }) {
   const allShown = shown.length > 0 && shown.every(a => sel.has(a.id))
   const ready = sel.size && tgt
   const run = chosen.slice(0, MAX_CONC), wait = chosen.slice(MAX_CONC)
+  const hint = !tgt && !sel.size ? 'Chọn phiên bản đích và trợ lý' : !tgt ? 'Chọn phiên bản đích ở bước 1' : 'Chọn trợ lý ở bước 2'
+  const go = () => act(`POST /openclaw/upgrade (max_concurrency=${MAX_CONC}): ${sel.size} trợ lý sang ${tgt ? tgt[1] + ' ' + tgt[2] : '?'}`)
+  // mobile: cuộn tới bước 3 (trừ thanh trên) và đưa focus vào tiêu đề để trình đọc màn hình đọc tiếp từ đó
+  const review = useRef(null)
+  const toReview = () => {
+    const el = review.current, bar = document.querySelector('.top')
+    if (!el) return
+    window.scrollTo(0, el.getBoundingClientRect().top + window.scrollY - (bar?.offsetHeight || 0) - 12)
+    el.focus({ preventScroll: true })
+  }
   const pick = a => (
     <li key={a.id}>
       <button type="button" onClick={() => toggle([a.id], false)} title={`Bỏ chọn ${a.display_name}`} aria-label={`Bỏ chọn ${a.display_name}, ${a.id}`}>
@@ -112,24 +122,24 @@ export default function Upgrade({ q }) {
               <Checkbox className="fchk" label="Chỉ xem đã chọn" checked={only} onChange={e => setParam('only', e.currentTarget.checked ? '1' : '')} />
             </div>
             {shown.length ? (
-              <Table.ScrollContainer minWidth={760} type="native">
-                <Table className="t fx fx-up" verticalSpacing={0} horizontalSpacing={0}>
-                  <Table.Thead>
-                    <Table.Tr>
-                      <Table.Th w={52}><span className="sr">Chọn</span></Table.Th>
-                      <Table.Th>Trợ lý</Table.Th><Table.Th>Đang chạy</Table.Th><Table.Th>Đơn vị</Table.Th><Table.Th>Trạng thái</Table.Th>
+              <Table.ScrollContainer minWidth={760} type="native" className="stackwrap">
+                <Table className="t fx fx-up stack" role="table" verticalSpacing={0} horizontalSpacing={0}>
+                  <Table.Thead role="rowgroup">
+                    <Table.Tr role="row">
+                      <Table.Th w={52} role="columnheader"><span className="sr">Chọn</span></Table.Th>
+                      <Table.Th role="columnheader">Trợ lý</Table.Th><Table.Th role="columnheader">Đang chạy</Table.Th><Table.Th role="columnheader">Đơn vị</Table.Th><Table.Th role="columnheader">Trạng thái</Table.Th>
                     </Table.Tr>
                   </Table.Thead>
-                  <Table.Tbody>
+                  <Table.Tbody role="rowgroup">
                     {shown.map(a => {
                       const on = sel.has(a.id)
                       return (
-                        <Table.Tr key={a.id} className={`rowpick${on ? ' sel' : ''}`} onClick={rowToggle(() => toggle([a.id]))}>
-                          <Table.Td><Checkbox aria-label={`Chọn ${a.display_name}`} checked={on} onChange={e => toggle([a.id], e.currentTarget.checked)} /></Table.Td>
-                          <Table.Td><Who a={a} plain /></Table.Td>
-                          <Table.Td><AgentCell a={a} plain /></Table.Td>
-                          <Table.Td className="muted">{unitLabel(a.unit)}</Table.Td>
-                          <Table.Td><StatusTag a={a} withSince={false} /></Table.Td>
+                        <Table.Tr key={a.id} role="row" className={`rowpick${on ? ' sel' : ''}`} onClick={rowToggle(() => toggle([a.id]))}>
+                          <Table.Td role="cell" className="c-pick"><Checkbox aria-label={`Chọn ${a.display_name}`} checked={on} onChange={e => toggle([a.id], e.currentTarget.checked)} /></Table.Td>
+                          <Table.Td role="cell" className="c-who"><Who a={a} plain /></Table.Td>
+                          <Table.Td role="cell" data-label="Đang chạy"><AgentCell a={a} plain /></Table.Td>
+                          <Table.Td role="cell" className="muted" data-label="Đơn vị">{unitLabel(a.unit)}</Table.Td>
+                          <Table.Td role="cell" className="c-st"><StatusTag a={a} withSince={false} /></Table.Td>
                         </Table.Tr>
                       )
                     })}
@@ -141,7 +151,7 @@ export default function Upgrade({ q }) {
         </div>
 
         <aside className="card step upside">
-          <div className="ch"><h2><StepNo n={3} />Xem lại và Upgrade</h2></div>
+          <div className="ch"><h2 ref={review} tabIndex={-1}><StepNo n={3} />Xem lại và Upgrade</h2></div>
           <div className="cb">
             <dl className="kv">
               <dt>Sang</dt><dd>{tgt ? <b>{tgt[1]} <span>{tgt[2]}</span></b> : <span className="faint">Chưa chọn</span>}</dd>
@@ -156,14 +166,23 @@ export default function Upgrade({ q }) {
             {units.size > 1 && <div style={{ marginTop: 12 }}><Note>Đang chọn trợ lý của nhiều đơn vị.</Note></div>}
           </div>
           <div className="upgo">
-            <Button fullWidth disabled={!ready}
-              onClick={() => act(`POST /openclaw/upgrade (max_concurrency=${MAX_CONC}): ${sel.size} trợ lý sang ${tgt ? tgt[1] + ' ' + tgt[2] : '?'}`)}>
-              Upgrade {sel.size} trợ lý
-            </Button>
-            {!ready && <p className="faint small">{!tgt && !sel.size ? 'Chọn phiên bản đích và trợ lý' : !tgt ? 'Chọn phiên bản đích ở bước 1' : 'Chọn trợ lý ở bước 2'}</p>}
+            <Button fullWidth disabled={!ready} onClick={go}>Upgrade {sel.size} trợ lý</Button>
+            {!ready && <p className="faint small">{hint}</p>}
           </div>
         </aside>
       </div>
+
+      {/* Mobile: bước 3 nằm cuối trang, sau danh sách dài. Thanh dính đáy giữ tóm tắt và nút Upgrade trong tầm tay;
+          "Xem lại" cuộn tới bước 3 để xem danh sách chạy ngay/chờ. Desktop ẩn vì cột bước 3 đã dính bên phải. */}
+      <aside className="upbar-wrap" aria-label="Upgrade">
+        <div className="uptray upbar">
+          <p className="ub-sum">{ready ? <><b>{sel.size} trợ lý</b> sang <b>{tgt[1]} {tgt[2]}</b>{wait.length ? <span className="ut-more">, {wait.length} chờ</span> : null}</> : <span className="ut-more">{hint}</span>}</p>
+          <div className="ut-acts">
+            <Button variant="ghost-navy" size="sm" onClick={toReview}>Xem lại</Button>
+            <Button variant="onnavy" size="sm" disabled={!ready} onClick={go}>Upgrade {sel.size} trợ lý</Button>
+          </div>
+        </div>
+      </aside>
     </>
   )
 }

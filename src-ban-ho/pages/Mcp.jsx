@@ -45,12 +45,12 @@ export default function Mcp({ q }) {
         ]} />
       </Tiles>
       <section className="card">
-        <Table.ScrollContainer minWidth={820} type="native">
-          <Table className="t fx fx-mcp" verticalSpacing={0} horizontalSpacing={0}>
-            <Table.Thead>
-              <Table.Tr><Table.Th>MCP</Table.Th><Table.Th>Trạng thái</Table.Th><Table.Th className="num">Độ trễ</Table.Th><Table.Th>Lần kiểm gần nhất</Table.Th><Table.Th className="num">Tool</Table.Th><Table.Th>Đang được dùng</Table.Th></Table.Tr>
+        <Table.ScrollContainer minWidth={820} type="native" className="stackwrap">
+          <Table className="t fx fx-mcp stack" role="table" verticalSpacing={0} horizontalSpacing={0}>
+            <Table.Thead role="rowgroup">
+              <Table.Tr role="row"><Table.Th role="columnheader">MCP</Table.Th><Table.Th role="columnheader">Trạng thái</Table.Th><Table.Th role="columnheader" className="num">Độ trễ</Table.Th><Table.Th role="columnheader">Lần kiểm gần nhất</Table.Th><Table.Th role="columnheader" className="num">Tool</Table.Th><Table.Th role="columnheader">Đang được dùng</Table.Th></Table.Tr>
             </Table.Thead>
-            <Table.Tbody>
+            <Table.Tbody role="rowgroup">
               {items.map(i => {
                 const [k, l] = MCP_ST[i.status] || MCP_ST.unknown
                 const mine = ev.filter(e => e.mcp_id === i.id)
@@ -58,22 +58,22 @@ export default function Mcp({ q }) {
                 const isOpen = open === i.id
                 return (
                   <Fragment key={i.id}>
-                    <Table.Tr className={`rowlink${isOpen ? ' sel' : ''}`} onClick={e => { if (!e.target.closest('a,button')) toggle(i.id) }}>
-                      <Table.Td>
+                    <Table.Tr role="row" className={`rowlink${isOpen ? ' sel' : ''}`} onClick={e => { if (!e.target.closest('a,button')) toggle(i.id) }}>
+                      <Table.Td role="cell" className="c-who">
                         {/* nút mở rộng là control bàn phím của cả dòng */}
                         <button type="button" className="rowbtn two" aria-expanded={isOpen} aria-controls={`mcp-${i.id}`} onClick={() => toggle(i.id)}>
                           <b>{i.name}</b><span>{i.id}</span>
                         </button>
                       </Table.Td>
-                      <Table.Td><Tag kind={k}>{l}</Tag></Table.Td>
-                      <Table.Td className="num">{latency(i.latency_ms)}</Table.Td>
-                      <Table.Td>{i.last_checked_at ? <>{dmhm(i.last_checked_at)} <span className="faint">{ago(i.last_checked_at)}</span></> : <span className="faint">Chưa kiểm</span>}</Table.Td>
-                      <Table.Td className="num">{i.tools_count}</Table.Td>
-                      <Table.Td>{i.agents_error ? <span className="tag warn" title={i.agents_error}>Chưa biết</span> : `${i.agents.length} Agent, ${i.bots_total} trợ lý`}</Table.Td>
+                      <Table.Td role="cell" className="c-st"><Tag kind={k}>{l}</Tag></Table.Td>
+                      <Table.Td role="cell" className="num" data-label="Độ trễ">{latency(i.latency_ms)}</Table.Td>
+                      <Table.Td role="cell" data-label="Lần kiểm">{i.last_checked_at ? <span>{dmhm(i.last_checked_at)} <span className="faint">{ago(i.last_checked_at)}</span></span> : <span className="faint">Chưa kiểm</span>}</Table.Td>
+                      <Table.Td role="cell" className="num" data-label="Tool">{i.tools_count}</Table.Td>
+                      <Table.Td role="cell" data-label="Đang dùng">{i.agents_error ? <span className="tag warn" title={i.agents_error}>Chưa biết</span> : `${i.agents.length} Agent, ${i.bots_total} trợ lý`}</Table.Td>
                     </Table.Tr>
                     {isOpen && (
-                      <Table.Tr className="detail" id={`mcp-${i.id}`}>
-                        <Table.Td colSpan={6}>
+                      <Table.Tr role="row" className="detail" id={`mcp-${i.id}`}>
+                        <Table.Td role="cell" colSpan={6}>
                           <div className="grid g-2 motion-enter" style={{ padding: '6px 0' }}>
                             <div>
                               <p style={{ margin: '0 0 10px' }}>{i.description}</p>

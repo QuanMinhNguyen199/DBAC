@@ -27,24 +27,24 @@ export default function Agents() {
       </Tiles>
       <section className="card">
         <AgentsNote />
-        <Table.ScrollContainer minWidth={640} type="native">
-          <Table className="t" verticalSpacing={0} horizontalSpacing={0}>
-            <Table.Thead><Table.Tr><Table.Th>Agent</Table.Th><Table.Th>Phiên bản đang chạy</Table.Th><Table.Th>Đơn vị</Table.Th><Table.Th className="num">Trợ lý</Table.Th></Table.Tr></Table.Thead>
-            <Table.Tbody>
+        <Table.ScrollContainer minWidth={640} type="native" className="stackwrap">
+          <Table className="t stack" role="table" verticalSpacing={0} horizontalSpacing={0}>
+            <Table.Thead role="rowgroup"><Table.Tr role="row"><Table.Th role="columnheader">Agent</Table.Th><Table.Th role="columnheader">Phiên bản đang chạy</Table.Th><Table.Th role="columnheader">Đơn vị</Table.Th><Table.Th role="columnheader" className="num">Trợ lý</Table.Th></Table.Tr></Table.Thead>
+            <Table.Tbody role="rowgroup">
               {AGENTS.map(g => (
-                <Table.Tr key={g.id} className="rowlink" onClick={rowClick(link('agent', g.id))}>
-                  <Table.Td><a className="who" href={link('agent', g.id)}><b>{g.name}</b>{g.name !== g.id && <span>{g.id}</span>}</a></Table.Td>
-                  <Table.Td>{[...g.versions].map(([v]) => <span key={v} className="nowrap" style={{ display: 'block' }}><span>{v}</span></span>)}</Table.Td>
-                  <Table.Td className="muted">{[...g.units].map(unitLabel).join(', ')}</Table.Td>
-                  <Table.Td className="num"><a href={link('assistants', null, { agent: g.id })}>{g.list.length}</a></Table.Td>
+                <Table.Tr key={g.id} role="row" className="rowlink" onClick={rowClick(link('agent', g.id))}>
+                  <Table.Td role="cell" className="c-who"><a className="who" href={link('agent', g.id)}><b>{g.name}</b>{g.name !== g.id && <span>{g.id}</span>}</a></Table.Td>
+                  <Table.Td role="cell" data-label="Phiên bản">{[...g.versions].map(([v]) => <span key={v} className="nowrap" style={{ display: 'block' }}><span>{v}</span></span>)}</Table.Td>
+                  <Table.Td role="cell" className="muted" data-label="Đơn vị">{[...g.units].map(unitLabel).join(', ')}</Table.Td>
+                  <Table.Td role="cell" className="num" data-label="Trợ lý"><a href={link('assistants', null, { agent: g.id })}>{g.list.length}</a></Table.Td>
                 </Table.Tr>
               ))}
               {LEGACY.map(g => {
                 const [img, ver] = mask(g.img || 'Không rõ').split(':'), to = link('assistants', null, { agent: 'img:' + (g.img || '') })
                 return (
-                  <Table.Tr key={g.img || 'none'} className="rowlink" onClick={rowClick(to)}>
-                    <Table.Td className="muted">{img}</Table.Td><Table.Td className="muted">{ver || ''}</Table.Td><Table.Td className="muted">Bản cũ</Table.Td>
-                    <Table.Td className="num"><a href={to}>{g.list.length}</a></Table.Td>
+                  <Table.Tr key={g.img || 'none'} role="row" className="rowlink" onClick={rowClick(to)}>
+                    <Table.Td role="cell" className="muted c-who">{img}</Table.Td><Table.Td role="cell" className="muted" data-label="Phiên bản">{ver || ''}</Table.Td><Table.Td role="cell" className="muted" data-label="Đơn vị">Bản cũ</Table.Td>
+                    <Table.Td role="cell" className="num" data-label="Trợ lý"><a href={to}>{g.list.length}</a></Table.Td>
                   </Table.Tr>
                 )
               })}
